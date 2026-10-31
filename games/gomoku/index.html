@@ -9,6 +9,7 @@
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../assets/css/base.css" />
     <link rel="stylesheet" href="../../assets/css/game.css" />
+    <link rel="stylesheet" href="../../assets/css/net.css" />
   </head>
   <body class="game-page">
     <header class="page-head">
@@ -25,6 +26,8 @@
         <div class="hud-item"><span>负场</span><strong id="losses">0</strong></div>
         <div class="hud-item"><span>总步数</span><strong id="moves">0</strong></div>
       </div>
+
+      <div class="net-bar" id="netBar" hidden></div>
 
       <div class="stage gomoku-stage">
         <canvas id="board" width="600" height="600" aria-label="五子棋棋盘"></canvas>
@@ -61,6 +64,10 @@
     </footer>
 
     <script src="../../assets/js/common.js"></script>
-    <script src="gomoku.js"></script>
+    <script src="../../assets/vendor/netlib.js"></script>
+    <script src="../../assets/js/net/p2p.js?v=20261031c"></script>
+    <script src="../../assets/js/net/chat.js?v=20261031c"></script>
+    <script src="net.js?v=20261031c"></script>
+    <script src="gomoku.js?v=20261031c"></script>
   </body>
 </html>

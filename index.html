@@ -6,7 +6,7 @@
     <title>崔彦斌的游戏空间 · 免费在线小游戏</title>
     <meta
       name="description"
-      content="崔彦斌的游戏空间：15 款免费在线小游戏：贪吃蛇、2048、俄罗斯方块、扫雷、打砖块、记忆翻牌、打地鼠、五子棋、Flappy Bird、像素羽毛球、像素羽毛球竞技版、巷战、中式八球、坦克之星、中途岛空战。纯网页、免安装、无广告，打开即玩。"
+      content="崔彦斌的游戏空间：17 款免费在线小游戏：贪吃蛇、2048、俄罗斯方块、扫雷、打砖块、记忆翻牌、打地鼠、五子棋、Flappy Bird、像素羽毛球、像素羽毛球竞技版、像素足球、巷战、中式八球、坦克之星、中途岛空战、山谷高射炮。纯网页、免安装、无广告，打开即玩。"
     />
     <meta name="theme-color" content="#080a12" />
     <meta name="color-scheme" content="dark" />
@@ -14,11 +14,12 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/site.css" />
+    <link rel="stylesheet" href="assets/css/net.css" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="崔彦斌的游戏空间" />
     <meta
       property="og:description"
-      content="15 款免费在线小游戏，打开即玩，无需下载，无广告。"
+      content="17 款免费在线小游戏，打开即玩，无需下载，无广告。"
     />
     <meta name="twitter:card" content="summary" />
   </head>
@@ -31,6 +32,10 @@
         </a>
         <span class="nav-spacer"></span>
         <a class="nav-link" href="#games">全部游戏</a>
+        <button class="nav-link nav-online" id="lobbyBtn" type="button" data-state="idle">
+          <span class="nav-dot" aria-hidden="true"></span>
+          <span class="nav-label">联机大厅</span>
+        </button>
         <a class="nav-link" href="#about">关于</a>
         <a
           class="nav-link"
@@ -51,7 +56,7 @@
         <span class="hero-badge"><span class="dot"></span>纯静态 · 无广告 · 打开即玩</span>
         <h1>崔彦斌的<span class="accent">游戏空间</span></h1>
         <p class="hero-sub">
-          15 款精心打磨的经典小游戏，全部在浏览器里本地运行。<strong>无需下载、无需登录</strong>，
+          17 款精心打磨的经典小游戏，全部在浏览器里本地运行。<strong>无需下载、无需登录</strong>，
           手机和电脑都能直接开玩，成绩只保存在你自己的设备上。
         </p>
         <div class="hero-actions">
@@ -61,7 +66,7 @@
           </button>
         </div>
         <ul class="hero-stats">
-          <li><b>10</b><span>款小游戏</span></li>
+          <li><b>17</b><span>款小游戏</span></li>
           <li><b>100%</b><span>免费畅玩</span></li>
           <li><b>0</b><span>广告与追踪</span></li>
           <li><b>本地</b><span>成绩存档</span></li>
@@ -71,7 +76,7 @@
       <section class="games-section wrap" id="games">
         <div class="section-head">
           <div>
-            <h2>全部游戏 <span class="count" id="gameCount">15 款</span></h2>
+            <h2>全部游戏 <span class="count" id="gameCount">17 款</span></h2>
             <p>挑一个喜欢的，点击卡片立即开始。</p>
           </div>
           <div class="search">
@@ -97,6 +102,7 @@
           <button class="chip" type="button" data-filter="动作" aria-pressed="false">动作</button>
           <button class="chip" type="button" data-filter="策略" aria-pressed="false">策略</button>
           <button class="chip" type="button" data-filter="反应" aria-pressed="false">反应</button>
+          <button class="chip" type="button" data-filter="体育" aria-pressed="false">体育</button>
         </div>
 
         <ul class="game-grid" id="gameGrid">
@@ -295,6 +301,7 @@
               href="games/gomoku/"
               data-tags="策略 益智"
               data-name="五子棋 gomoku 棋 连珠 电脑对战"
+              data-online="gomoku"
               style="--c1: #f59e0b; --c2: #64748b"
             >
               <div class="card-art">
@@ -360,6 +367,33 @@
                 <p>11 分制像素羽球，拖拽、摇杆或拼时机，与电脑过招。</p>
                 <div class="card-meta">
                   <span class="card-best" data-game="badminton" data-mode="wins" data-unit="胜">暂无战绩</span>
+                  <span class="card-go">开始
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+            </a>
+          </li>
+
+          <li>
+            <a
+              class="game-card reveal"
+              href="games/football/"
+              data-tags="休闲 动作 体育"
+              data-name="像素足球 足球 football soccer 5v5 体育 双人 同屏 对战"
+              style="--c1: #4ce07a; --c2: #59a7ff"
+            >
+              <div class="card-art">
+                <span class="card-emoji" aria-hidden="true">⚽</span>
+                <span class="card-tag">体育</span>
+              </div>
+              <div class="card-body">
+                <h3>像素足球</h3>
+                <p>5 对 5 街机足球，传球、蓄力射门与铲抢，支持单人挑战和双人同屏。</p>
+                <div class="card-meta">
+                  <span class="card-best" data-game="football" data-mode="wins" data-unit="胜">暂无战绩</span>
                   <span class="card-go">开始
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                       <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -477,6 +511,33 @@
           <li>
             <a
               class="game-card reveal"
+              href="games/valley-flak/"
+              data-tags="动作 策略"
+              data-name="山谷高射炮 高射炮 防空 3d 射击 战役 血月 Boss valley flak"
+              style="--c1: #ff6a00; --c2: #b91c1c"
+            >
+              <div class="card-art">
+                <span class="card-emoji" aria-hidden="true">🎯</span>
+                <span class="card-tag">动作</span>
+              </div>
+              <div class="card-body">
+                <h3>山谷高射炮</h3>
+                <p>3D 防空战役：五波敌机、空中 Boss 与血月死守，守住阵地等待支援。</p>
+                <div class="card-meta">
+                  <span class="card-best" data-game="valley-flak" data-mode="wins" data-unit="胜">暂无战绩</span>
+                  <span class="card-go">开始
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+            </a>
+          </li>
+
+          <li>
+            <a
+              class="game-card reveal"
               href="games/midway/"
               data-tags="动作 模拟"
               data-name="中途岛 空战 飞行模拟 3d 航母 俯冲轰炸 midway"
@@ -543,6 +604,9 @@
     </footer>
 
     <script src="assets/js/common.js"></script>
+    <script src="assets/vendor/netlib.js"></script>
+    <script src="assets/js/net/p2p.js"></script>
+    <script src="assets/js/net/chat.js"></script>
     <script src="assets/js/site.js"></script>
   </body>
 </html>
