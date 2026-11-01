@@ -7,6 +7,15 @@
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    /* 触控件随屏幕缩放：横屏手机取到下限，桌面取到上限 */
+    --joy: clamp(104px, 27vmin, 160px);
+    --fire: clamp(84px, 23vmin, 120px);
+    --pad-t: max(10px, env(safe-area-inset-top));
+    --pad-b: max(12px, env(safe-area-inset-bottom));
+    --pad-l: max(12px, env(safe-area-inset-left));
+    --pad-r: max(12px, env(safe-area-inset-right));
+  }
   body {
     overflow: hidden;
     background: #000;
@@ -18,21 +27,21 @@
   #gameCanvas {
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     display: block;
   }
   #joystick-zone {
     position: fixed;
-    left: 20px;
-    bottom: 20px;
-    width: 160px;
-    height: 160px;
+    left: var(--pad-l);
+    bottom: var(--pad-b);
+    width: var(--joy);
+    height: var(--joy);
     z-index: 100;
     touch-action: none;
   }
   #joystick-base {
     position: absolute;
-    width: 160px;
-    height: 160px;
+    inset: 0;
     border-radius: 50%;
     background: rgba(255,255,255,0.08);
     border: 2px solid rgba(255,255,255,0.2);
@@ -40,27 +49,27 @@
   }
   #joystick-knob {
     position: absolute;
-    width: 60px;
-    height: 60px;
+    width: calc(var(--joy) * 0.375);
+    height: calc(var(--joy) * 0.375);
     border-radius: 50%;
     background: rgba(255,80,0,0.7);
     border: 2px solid rgba(255,120,0,0.9);
-    left: 50px;
-    top: 50px;
+    left: calc(var(--joy) * 0.3125);
+    top: calc(var(--joy) * 0.3125);
     box-shadow: 0 0 15px rgba(255,80,0,0.5);
     transition: transform 0.05s;
   }
   #fire-btn {
     position: fixed;
-    right: 20px;
-    bottom: 20px;
-    width: 120px;
-    height: 120px;
+    right: var(--pad-r);
+    bottom: var(--pad-b);
+    width: var(--fire);
+    height: var(--fire);
     border-radius: 50%;
     background: rgba(255,30,0,0.6);
     border: 3px solid rgba(255,80,0,0.8);
     color: #fff;
-    font-size: 20px;
+    font-size: calc(var(--fire) * 0.17);
     font-weight: bold;
     z-index: 100;
     display: flex;
@@ -107,23 +116,27 @@
   #hud {
     position: fixed;
     top: 0; left: 0; right: 0;
-    padding: 15px 20px 15px 120px;
+    /* 左侧留出导航按钮的实际宽度（--nav-w 由脚本实测写入） */
+    padding: var(--pad-t) var(--pad-r) 10px calc(var(--nav-w, 142px) + 12px + env(safe-area-inset-left));
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    gap: 8px;
     z-index: 50;
     pointer-events: none;
   }
   #score {
     color: #0f0;
-    font-size: 22px;
+    font-size: clamp(15px, 2.4vmin, 22px);
     font-weight: bold;
     text-shadow: 0 0 10px #0f0;
+    white-space: nowrap;
   }
   #ammo {
     color: #ffaa00;
-    font-size: 18px;
+    font-size: clamp(12px, 2vmin, 18px);
     text-shadow: 0 0 8px #ffaa00;
+    white-space: nowrap;
   }
   #crosshair {
     position: fixed;
@@ -184,8 +197,8 @@
 
   #health-bars {
     position: fixed;
-    top: 60px;
-    left: 20px;
+    top: calc(52px + var(--pad-t));
+    left: var(--pad-l);
     z-index: 50;
     pointer-events: none;
     display: flex;
@@ -199,13 +212,13 @@
   }
   .health-bar-wrap span {
     color: #fff;
-    font-size: 14px;
-    width: 60px;
+    font-size: clamp(10px, 1.6vmin, 14px);
+    width: clamp(38px, 7vmin, 60px);
     text-shadow: 0 0 5px rgba(0,0,0,0.8);
   }
   .health-bar-bg {
-    width: 150px;
-    height: 14px;
+    width: clamp(88px, 16vmin, 150px);
+    height: clamp(10px, 1.6vmin, 14px);
     background: rgba(0,0,0,0.5);
     border: 1px solid rgba(255,255,255,0.3);
     border-radius: 3px;
@@ -227,13 +240,15 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 40px;
+    justify-content: safe center;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
     text-align: center;
+    overflow-y: auto;
   }
   #story-overlay.active { display: flex; }
   #story-text {
     color: #ffcc88;
-    font-size: 24px;
+    font-size: clamp(15px, 3.4vmin, 24px);
     line-height: 1.8;
     max-width: 600px;
     text-shadow: 0 0 20px rgba(255,100,0,0.5);
@@ -246,10 +261,11 @@
     color: #fff;
     border: none;
     border-radius: 8px;
-    font-size: 18px;
+    font-size: clamp(15px, 2.6vmin, 18px);
     font-weight: bold;
     cursor: pointer;
     pointer-events: all;
+    flex: 0 0 auto;
   }
   #story-continue:hover { background: #ff6600; }
 
@@ -258,7 +274,7 @@
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     color: #ff6600;
-    font-size: 48px;
+    font-size: clamp(26px, 7vmin, 48px);
     font-weight: bold;
     text-shadow: 0 0 30px #ff6600;
     z-index: 200;
@@ -270,10 +286,10 @@
 
   #timer {
     position: fixed;
-    top: 52px;
-    right: 20px;
+    top: calc(52px + var(--pad-t));
+    right: var(--pad-r);
     color: #ff0044;
-    font-size: 36px;
+    font-size: clamp(22px, 4vmin, 36px);
     font-weight: bold;
     text-shadow: 0 0 15px #ff0044;
     z-index: 50;
@@ -286,7 +302,7 @@
     top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     color: #ff0000;
-    font-size: 36px;
+    font-size: clamp(20px, 5vmin, 36px);
     font-weight: bold;
     text-shadow: 0 0 30px #ff0000, 0 0 60px #ff0000;
     z-index: 250;
@@ -294,6 +310,7 @@
     opacity: 0;
     transition: opacity 1s;
     text-align: center;
+    width: min(92vw, 640px);
   }
   #blood-text.show { opacity: 1; }
 
@@ -306,21 +323,30 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    justify-content: safe center;
+    gap: 6px;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
     text-align: center;
+    overflow-y: auto;
   }
   #game-over.active, #victory.active { display: flex; }
-  #game-over h2 { color: #ff0000; font-size: 48px; margin-bottom: 20px; text-shadow: 0 0 30px #ff0000; }
-  #victory h2 { color: #00ff88; font-size: 48px; margin-bottom: 20px; text-shadow: 0 0 30px #00ff88; }
+  #game-over h2, #victory h2 {
+    font-size: clamp(26px, 6vmin, 48px);
+    margin-bottom: 12px;
+  }
+  #game-over h2 { color: #ff0000; text-shadow: 0 0 30px #ff0000; }
+  #victory h2 { color: #00ff88; text-shadow: 0 0 30px #00ff88; }
   .restart-btn {
     margin-top: 20px;
-    padding: 15px 50px;
+    padding: 12px 40px;
     background: #ff4400;
     color: #fff;
     border: none;
     border-radius: 8px;
-    font-size: 20px;
+    font-size: clamp(16px, 2.8vmin, 20px);
     font-weight: bold;
     cursor: pointer;
+    flex: 0 0 auto;
   }
 
   #main-menu {
@@ -332,31 +358,37 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    justify-content: safe center;
+    padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
     text-align: center;
+    overflow-y: auto;
   }
   #main-menu h1 {
     color: #ff6600;
-    font-size: 42px;
+    font-size: clamp(24px, 6.4vmin, 42px);
     margin-bottom: 15px;
     text-shadow: 0 0 30px #ff6600;
+    flex: 0 0 auto;
   }
   #main-menu p {
     color: #ccc;
-    font-size: 16px;
+    font-size: clamp(12px, 2.4vmin, 16px);
     margin: 5px 0;
     max-width: 400px;
     line-height: 1.6;
+    flex: 0 0 auto;
   }
   #start-campaign {
     margin-top: 30px;
-    padding: 15px 60px;
+    padding: 14px 52px;
     background: #ff4400;
     color: #fff;
     border: none;
     border-radius: 8px;
-    font-size: 22px;
+    font-size: clamp(16px, 3vmin, 22px);
     font-weight: bold;
     cursor: pointer;
+    flex: 0 0 auto;
   }
 
   @keyframes shake {
@@ -371,35 +403,36 @@
 
   #icbm-text {
     position: fixed;
-    bottom: 100px;
+    bottom: calc(100px + var(--pad-b));
     left: 50%;
     transform: translateX(-50%);
     color: #00ff88;
-    font-size: 28px;
+    font-size: clamp(16px, 3.6vmin, 28px);
     font-weight: bold;
     text-shadow: 0 0 20px #00ff88;
     z-index: 250;
     pointer-events: none;
     opacity: 0;
     transition: opacity 1s;
+    text-align: center;
+    width: min(92vw, 640px);
   }
   #icbm-text.show { opacity: 1; }
 
   @media (max-width: 700px) {
     #site-nav { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); }
     #site-nav a, #site-nav button { height: 30px; padding: 0 9px; font-size: 11px; }
-    #hud { padding: 10px 10px 10px 98px; }
-    #score { font-size: 17px; }
-    #ammo { font-size: 13px; }
-    #health-bars { top: 48px; left: 10px; }
-    .health-bar-bg { width: 100px; height: 11px; }
-    .health-bar-wrap span { font-size: 11px; width: 45px; }
-    #timer { top: 42px; right: 10px; font-size: 28px; }
-    #joystick-zone { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); }
-    #fire-btn { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
-    #main-menu h1 { font-size: 30px; }
-    #story-overlay { padding: 24px; }
-    #story-text { font-size: 18px; min-height: 90px; }
+    #crosshair { transform: translate(-50%, -50%) scale(0.78); }
+  }
+
+  /* 矮屏（横屏手机）：HUD 收紧，避免与准星、触控件打架 */
+  @media (max-height: 460px) {
+    #health-bars { top: calc(40px + var(--pad-t)); gap: 5px; }
+    #timer { top: calc(38px + var(--pad-t)); }
+    #icbm-text { bottom: calc(64px + var(--pad-b)); font-size: clamp(16px, 3.4vmin, 24px); }
+    #main-menu h1 { margin-bottom: 8px; }
+    #main-menu p { margin: 2px 0; line-height: 1.45; }
+    #start-campaign { margin-top: 16px; padding: 10px 34px; }
   }
 </style>
 </head>
@@ -619,7 +652,7 @@ scene.background = new THREE.Color(0xc4783a);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(window.innerWidth, window.innerHeight, false); /* 尺寸交给 CSS，避免写死 px 盖掉 100dvh */
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = false;
 
@@ -779,8 +812,13 @@ let gunYaw = 0, gunPitch = 0.3;
 
 const joystickZone = document.getElementById('joystick-zone');
 const joystickKnob = document.getElementById('joystick-knob');
-const centerX = 80, centerY = 80;
-const maxDist = 50;
+
+/* 摇杆尺寸由 CSS 变量决定，圆心与行程按实测边长换算（原始 160px / 50px） */
+function joystickGeo() {
+  const rect = joystickZone.getBoundingClientRect();
+  const size = rect.width || 160;
+  return { rect, center: size / 2, maxDist: size * 0.3125 };
+}
 
 joystickZone.addEventListener('touchstart', (e) => { e.preventDefault(); joystickActive = true; updateJoystick(e.touches[0]); }, { passive: false });
 joystickZone.addEventListener('touchmove', (e) => { e.preventDefault(); if (joystickActive) updateJoystick(e.touches[0]); }, { passive: false });
@@ -792,24 +830,24 @@ document.addEventListener('mousemove', (e) => { if (mouseDown) updateJoystickMou
 document.addEventListener('mouseup', () => { mouseDown = false; joystickActive = false; joystickDx = 0; joystickDy = 0; joystickKnob.style.transform = `translate(0px, 0px)`; });
 
 function updateJoystick(touch) {
-  const rect = joystickZone.getBoundingClientRect();
-  let dx = touch.clientX - rect.left - centerX;
-  let dy = touch.clientY - rect.top - centerY;
+  const g = joystickGeo();
+  let dx = touch.clientX - g.rect.left - g.center;
+  let dy = touch.clientY - g.rect.top - g.center;
   const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+  if (dist > g.maxDist) { dx = (dx / dist) * g.maxDist; dy = (dy / dist) * g.maxDist; }
   joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  joystickDx = dx / maxDist;
-  joystickDy = -dy / maxDist;
+  joystickDx = dx / g.maxDist;
+  joystickDy = -dy / g.maxDist;
 }
 function updateJoystickMouse(e) {
-  const rect = joystickZone.getBoundingClientRect();
-  let dx = e.clientX - rect.left - centerX;
-  let dy = e.clientY - rect.top - centerY;
+  const g = joystickGeo();
+  let dx = e.clientX - g.rect.left - g.center;
+  let dy = e.clientY - g.rect.top - g.center;
   const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+  if (dist > g.maxDist) { dx = (dx / dist) * g.maxDist; dy = (dy / dist) * g.maxDist; }
   joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  joystickDx = dx / maxDist;
-  joystickDy = -dy / maxDist;
+  joystickDx = dx / g.maxDist;
+  joystickDy = -dy / g.maxDist;
 }
 
 // ========== 射击 ==========
@@ -1597,11 +1635,38 @@ window.__FLAK = {
   get bloodMoonTimer() { return bloodMoonTimer; }
 };
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+/* 渲染尺寸跟随画布 CSS 盒（100vw × 100dvh），地址栏收放时也能对齐 */
+function resizeRenderer() {
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h, false);
+}
+
+/* 导航按钮宽度会随视口变化，实测后写进 --nav-w，HUD 才能正好让开 */
+function syncNavPad() {
+  const nav = document.getElementById('site-nav');
+  if (!nav) return;
+  const w = Math.ceil(nav.getBoundingClientRect().width);
+  if (w > 0) document.documentElement.style.setProperty('--nav-w', w + 'px');
+}
+
+function relayoutAll() {
+  resizeRenderer();
+  syncNavPad();
+}
+
+window.addEventListener('resize', relayoutAll);
+window.addEventListener('orientationchange', () => setTimeout(relayoutAll, 120));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', relayoutAll);
+relayoutAll();
+/* 字体 / 导航换行导致尺寸变化时也能跟上 */
+if (window.ResizeObserver) {
+  try {
+    new ResizeObserver(syncNavPad).observe(document.getElementById('site-nav'));
+  } catch (e) {}
+}
 
 animate();
 </script>

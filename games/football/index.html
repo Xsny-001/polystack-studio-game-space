@@ -14,25 +14,34 @@
     header{height:48px;flex:none;display:flex;align-items:center;gap:10px;padding:0 max(14px,env(safe-area-inset-left));border-bottom:1px solid #284535;background:#091710e8;z-index:5}
     .back,.icon{border:1px solid var(--line);background:#102219;border-radius:8px;padding:7px 10px;text-decoration:none;font-size:12px}.brand{font-weight:900;letter-spacing:2px}.brand i{color:var(--lime);font-style:normal}.spacer{flex:1}
     #scoreboard{display:flex;align-items:center;gap:9px;font-size:12px}.team{font-weight:bold}.team.b{color:var(--blue)}.team.r{color:var(--red)}#score{font-size:20px;color:white}#clock{color:var(--lime);min-width:40px;text-align:center}
-    #stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
-    #frame{position:relative;width:min(100%,calc((100vh - 64px)*16/9));aspect-ratio:16/9;max-height:100%;border:1px solid #426552;box-shadow:0 15px 60px #0009;background:#173d27;overflow:hidden}
+    #stage{position:relative;flex:1;min-height:0;overflow:hidden;padding:8px}
+    #frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100%,calc((100dvh - 64px)*16/9));aspect-ratio:16/9;max-height:100%;border:1px solid #426552;box-shadow:0 15px 60px #0009;background:#173d27;overflow:hidden}
     canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
     #announce{position:absolute;top:14%;left:50%;transform:translateX(-50%);padding:7px 14px;border:1px solid #d9ff8377;border-radius:5px;background:#07150ddd;color:var(--lime);font-weight:bold;font-size:clamp(11px,1.8vw,18px);letter-spacing:2px;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}#announce.show{opacity:1}
     #hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:clamp(8px,1.1vw,11px);color:#d9eadcaa;white-space:nowrap;pointer-events:none}
-    .overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:#05110bd9;backdrop-filter:blur(4px)}.overlay.hidden{display:none}
+    .overlay{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:#05110bd9;backdrop-filter:blur(4px)}.overlay.hidden{display:none}
     .panel{width:min(500px,96%);max-height:100%;overflow:auto;padding:16px 22px;border:1px solid #486b54;border-radius:14px;background:linear-gradient(145deg,#153326f5,#091a12f5);box-shadow:0 20px 70px #0008;text-align:center}
     .ball-logo{font-size:30px;line-height:1.1;filter:drop-shadow(0 4px 0 #0005)}h1{margin:3px 0 2px;font-size:clamp(23px,4vw,32px);letter-spacing:5px}h1 span{color:var(--lime)}.sub{margin:0 0 10px;color:var(--muted);font-size:10px;letter-spacing:2px}
     .label{text-align:left;font-size:10px;color:#a5bdad;margin:8px 0 5px}.choices{display:flex;gap:7px}.choice{flex:1;border:1px solid #385642;background:#10271c;border-radius:7px;padding:8px 5px;font-size:11px}.choice.active{border-color:var(--lime);background:#2b4621;color:var(--lime);box-shadow:inset 0 0 0 1px #c8ff4d33}
     .primary{width:100%;margin-top:12px;border:0;border-radius:7px;background:var(--lime);color:#13200c;font-weight:900;padding:10px;letter-spacing:3px;box-shadow:0 4px 0 #769c2d}.primary:active{transform:translateY(3px);box-shadow:0 1px 0 #769c2d}
     .help{margin-top:10px;padding-top:8px;border-top:1px solid #31503d;text-align:left;font-size:9px;line-height:1.65;color:#a9c0b1}.help b{color:#eaffca}.result-score{font-size:46px;font-weight:900;margin:12px}#resultTitle{color:var(--lime)}
     #pauseBtn{display:none}body.playing #pauseBtn{display:block}
-    #touch{display:none;position:absolute;inset:0;pointer-events:none;z-index:4}.touch-side{position:absolute;bottom:8px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}.touch-side.p1{left:10px;right:10px}.touch-side.p2{right:10px;flex-direction:row-reverse;display:none}.stick{width:92px;height:92px;border:2px solid #ffffff35;border-radius:50%;background:#07130c55;pointer-events:auto;position:relative}.nub{position:absolute;left:29px;top:29px;width:32px;height:32px;border-radius:50%;background:#e9ffd788;border:1px solid white}
+    #touch{display:none;position:fixed;inset:0;pointer-events:none;z-index:20}.touch-side{position:absolute;bottom:8px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}.touch-side.p1{left:10px;right:10px}.touch-side.p2{right:10px;flex-direction:row-reverse;display:none}.stick{width:92px;height:92px;border:2px solid #ffffff35;border-radius:50%;background:#07130c55;pointer-events:auto;position:relative}.nub{position:absolute;left:29px;top:29px;width:32px;height:32px;border-radius:50%;background:#e9ffd788;border:1px solid white}
     .dpad{display:none;width:96px;height:96px;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px;pointer-events:auto}.padbtn{border:1px solid #ffffff45;border-radius:6px;background:#0a2117cc;font-size:13px;padding:0;touch-action:none}.padbtn[data-dir=up]{grid-area:1/2}.padbtn[data-dir=left]{grid-area:2/1}.padbtn.mid{grid-area:2/2;border:0;background:#07130c44;border-radius:50%;font-size:14px}.padbtn[data-dir=right]{grid-area:2/3}.padbtn[data-dir=down]{grid-area:3/2}.padbtn.pressed{background:#c8ff4d;color:#0a180b}
     body.scheme-pad .stick{display:none}body.scheme-pad .dpad{display:grid}
     .actions{display:grid;grid-template-columns:repeat(2,48px);gap:6px;pointer-events:auto}.act{height:44px;border-radius:50%;border:1px solid #ffffff55;background:#112b20cc;font-size:10px;font-weight:bold;padding:0}.act.shoot{background:#a3d536bb;color:#0a180b}.act.pressed{filter:brightness(1.6);transform:scale(.94)}
     body.playing #touch{display:block}body.playing #hint{opacity:0}body.twotouch .touch-side{width:auto;gap:22px}body.twotouch .touch-side.p1{right:auto}body.twotouch .touch-side.p2{display:flex}body.twotouch .stick{width:76px;height:76px}body.twotouch .nub{left:23px;top:23px;width:28px;height:28px}body.twotouch .dpad{width:78px;height:78px}body.twotouch .actions{grid-template-columns:repeat(2,40px)}body.twotouch .act{height:37px;font-size:9px}
     @media(max-width:700px){header{height:40px;padding-left:8px;padding-right:8px}.brand{font-size:11px}.back,.icon{padding:5px 7px}.icon{font-size:0}.icon::first-letter{font-size:13px}#scoreboard{gap:5px;font-size:10px}#score{font-size:16px}#stage{padding:3px}.panel{padding:16px}.help{font-size:9px}h1{margin:2px}.sub{margin-bottom:8px}.label{margin-top:8px}.primary{margin-top:12px;padding:10px}.ball-logo{font-size:28px}}
+    @media(max-width:400px){.back{white-space:nowrap;font-size:0}.back::first-letter{font-size:13px}}
     @media(orientation:portrait) and (max-width:700px){#frame{width:100%}.overlay{position:fixed;inset:40px 0 0;padding:6px}body.playing #stage{align-items:flex-start;padding-top:10px}body.playing #frame{overflow:visible;margin-bottom:0}.touch-side{position:fixed;bottom:max(14px,env(safe-area-inset-bottom))}body.twotouch .touch-side{gap:2px}#announce{top:8%}}
+    body.rot-port .touch-side.p1{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
+    body.rot-port .touch-side.p2{top:max(10px,env(safe-area-inset-top));bottom:auto;transform:rotate(180deg)}
+    /* 单人横握：摇杆贴一端、动作键贴另一端，两只手各占一头 */
+    body.rot-port:not(.twotouch) .touch-side.p1{top:0;bottom:0;align-items:stretch}
+    body.rot-port:not(.twotouch) .touch-side.p1 .stick,
+    body.rot-port:not(.twotouch) .touch-side.p1 .dpad{position:absolute;left:10px;bottom:max(16px,env(safe-area-inset-bottom))}
+    body.rot-port:not(.twotouch) .touch-side.p1 .actions{position:absolute;left:10px;top:max(64px,calc(env(safe-area-inset-top) + 56px))}
+    .overlay .panel{max-height:92dvh;overflow:auto}
     @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
 </head>
@@ -46,6 +55,7 @@
   <main id="stage"><div id="frame">
     <canvas id="game" width="480" height="270" aria-label="像素足球比赛画面"></canvas>
     <div id="announce"></div><div id="hint">屏幕左下移动，右侧完成传球、射门、铲抢与换人</div>
+</div>
     <div id="touch">
       <div class="touch-side p1" data-side="0"><div class="stick"><div class="nub"></div></div><div class="dpad" aria-label="方向键"><button class="padbtn" data-dir="up" aria-label="向上">▲</button><button class="padbtn" data-dir="left" aria-label="向左">◀</button><span class="padbtn mid" aria-hidden="true">●</span><button class="padbtn" data-dir="right" aria-label="向右">▶</button><button class="padbtn" data-dir="down" aria-label="向下">▼</button></div><div class="actions"><button class="act" data-act="switch">换人</button><button class="act" data-act="pass">传球</button><button class="act" data-act="tackle">铲抢</button><button class="act shoot" data-act="shoot">射门</button></div></div>
       <div class="touch-side p2" data-side="1"><div class="stick"><div class="nub"></div></div><div class="dpad" aria-label="方向键"><button class="padbtn" data-dir="up" aria-label="向上">▲</button><button class="padbtn" data-dir="left" aria-label="向左">◀</button><span class="padbtn mid" aria-hidden="true">●</span><button class="padbtn" data-dir="right" aria-label="向右">▶</button><button class="padbtn" data-dir="down" aria-label="向下">▼</button></div><div class="actions"><button class="act" data-act="switch">换人</button><button class="act" data-act="pass">传球</button><button class="act" data-act="tackle">铲抢</button><button class="act shoot" data-act="shoot">射门</button></div></div>
@@ -58,9 +68,25 @@
     </div></div>
     <div class="overlay hidden" id="pause"><div class="panel"><h2>比赛暂停</h2><p class="sub">喝口水，再回球场。</p><button class="primary" id="resumeBtn">继续比赛</button><button class="choice" id="quitBtn" style="margin-top:14px;width:100%">返回主菜单</button></div></div>
     <div class="overlay hidden" id="result"><div class="panel"><div class="ball-logo">🏆</div><h2 id="resultTitle">蓝队获胜</h2><div class="result-score" id="resultScore">3 : 1</div><p class="sub" id="resultSub">精彩的比赛！</p><button class="primary" id="rematchBtn">再赛一场</button><button class="choice" id="resultMenuBtn" style="margin-top:14px;width:100%">返回主菜单</button></div></div>
-  </div></main>
+  </main>
 </div>
 <script src="../../assets/js/common.js"></script>
+<script src="../../assets/js/fit.js"></script>
+<script>
+(function(){
+  var frame=document.getElementById('frame');
+  if(!window.Fit||!frame) return;
+  var fit=Fit.stage(frame,{w:480,h:270,rotate:'auto',reserveV:60});
+  function sync(){
+    if(fit) fit.relayout();
+    document.body.classList.toggle('rot-port', !!(fit && fit.rot));
+  }
+  window.addEventListener('resize', sync);
+  window.addEventListener('orientationchange', function(){ setTimeout(sync,150); });
+  if(window.visualViewport) window.visualViewport.addEventListener('resize', sync);
+  sync();
+})();
+</script>
 <script>
 (function(){
 'use strict';

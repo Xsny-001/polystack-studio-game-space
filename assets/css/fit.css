@@ -1,0 +1,90 @@
+/* ============================================================
+   全站自适应 · 尺寸收口
+   --fit-h 由 fit.js 精确测量后写入（可用高度，单位 px）
+   --ratio 为画面宽/高，由各页在 .stage 上内联指定
+   ============================================================ */
+
+:root {
+  /* JS 未就绪时的保守兜底 */
+  --fit-h: calc(100dvh - 300px);
+}
+
+/* canvas 舞台：宽度同时受「设计上限」和「可用高度 × 宽高比」约束 */
+.stage {
+  max-width: min(
+    var(--stage-max, 560px),
+    calc((var(--fit-h) - 22px) * var(--ratio, 1) + 22px)
+  );
+}
+
+/* 方形棋盘（2048 / memory / snake 等） */
+.stage.is-square {
+  max-width: min(var(--stage-max, 520px), calc(var(--fit-h) - 22px));
+}
+
+/* 打地鼠：3×3 棋盘，含内边距 */
+.whack-board {
+  max-width: min(470px, calc(var(--fit-h) - 16px));
+}
+
+/* 俄罗斯方块：棋盘高 = 宽 × 2 */
+.tetris-board-wrap {
+  width: min(330px, 74vw, calc(var(--fit-h) * 0.5));
+}
+
+/* 矮屏时浮层内容可滚动，避免结算/说明被裁掉 */
+.overlay > .panel,
+.overlay > .overlay-card {
+  max-height: 100%;
+  overflow: auto;
+}
+
+/* 矮视口（横屏手机、小屏）压缩外围，把高度让给画面 */
+@media (max-height: 620px) {
+  body.game-page .page-head {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  body.game-page .game-shell {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  body.game-page .hint,
+  body.game-page .page-foot,
+  body.game-page .gomoku-status {
+    display: none;
+  }
+  body.game-page .hud {
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  body.game-page .hud-item {
+    padding: 4px 8px;
+    min-width: 0;
+  }
+  body.game-page .hud-item span {
+    font-size: 10px;
+  }
+  body.game-page .hud-item strong {
+    font-size: 15px;
+  }
+  body.game-page .net-bar {
+    display: none;
+  }
+}
+
+/* 矮视口：方块侧栏比棋盘还高，先让位给棋盘 */
+@media (max-height: 620px) {
+  body.game-page .tetris-side {
+    display: none;
+  }
+}
+
+/* 竖屏旋转容器：由 fit.js 设置尺寸与 transform，这里只保证定位基准 */
+[data-fit-rot] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+}

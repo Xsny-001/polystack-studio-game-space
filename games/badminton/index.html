@@ -115,5 +115,22 @@
 
     <script src="../../assets/js/common.js"></script>
     <script src="badminton.js"></script>
+<script src="../../assets/js/fit.js"></script>
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  if(!window.Fit||!stage) return;
+  var fit=Fit.stage(stage,{w:480,h:270,rotate:'auto',maxW:1100,reserveV:24});
+  window.__BM_FIT__=fit;
+  function sync(){
+    fit.relayout();
+    document.body.classList.toggle('rot-port', !!fit.rot);
+  }
+  window.addEventListener('resize', sync);
+  window.addEventListener('orientationchange', function(){ setTimeout(sync,150); });
+  if(window.visualViewport) window.visualViewport.addEventListener('resize', sync);
+  sync();
+})();
+</script>
   </body>
 </html>

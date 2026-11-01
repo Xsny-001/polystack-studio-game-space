@@ -10,7 +10,17 @@
     <style>
         * { touch-action: none; user-select: none; -webkit-user-select: none; }
         body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; }
-        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        :root {
+            /* 触控件与仪表随视口缩放：横屏手机取到下限，桌面取到上限 */
+            --edge: 14px;
+            --joy-w: clamp(104px, 26vmin, 180px);
+            --thr-w: clamp(60px, 15vmin, 100px);
+            --thr-h: clamp(120px, 32vmin, 240px);
+            --act: clamp(54px, 13vmin, 90px);
+            --act-sm: clamp(46px, 11vmin, 80px);
+            --radar: clamp(84px, 22vmin, 160px);
+        }
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; z-index: 1; }
         
         #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
         #control-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; }
@@ -39,28 +49,36 @@
         }
         
         .joystick-area {
-            position: absolute; bottom: 120px; left: 40px;
-            width: 180px; height: 180px; pointer-events: auto;
+            position: absolute;
+            bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+            left: calc(var(--edge) + env(safe-area-inset-left));
+            width: var(--joy-w); height: var(--joy-w); pointer-events: auto;
         }
         .joystick-base {
-            position: absolute; width: 180px; height: 180px; border-radius: 50%;
+            position: absolute; inset: 0; border-radius: 50%;
             background: rgba(255, 255, 255, 0.15); border: 3px solid rgba(255, 255, 255, 0.4);
             box-shadow: 0 0 30px rgba(0,0,0,0.5);
         }
         .joystick-knob {
-            position: absolute; width: 70px; height: 70px; border-radius: 50%;
+            position: absolute;
+            width: calc(var(--joy-w) * 0.389);
+            height: calc(var(--joy-w) * 0.389);
+            border-radius: 50%;
             background: radial-gradient(circle at 30% 30%, #4ade80, #166534);
             border: 3px solid rgba(255, 255, 255, 0.9);
-            left: 55px; top: 55px; box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            left: calc(var(--joy-w) * 0.3055); top: calc(var(--joy-w) * 0.3055);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
         }
         .joystick-knob.active { transform: scale(0.9); }
         
         .throttle-area {
-            position: absolute; bottom: 120px; right: 40px;
-            width: 100px; height: 240px; pointer-events: auto;
+            position: absolute;
+            bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+            right: calc(var(--edge) + env(safe-area-inset-right));
+            width: var(--thr-w); height: var(--thr-h); pointer-events: auto;
         }
         .throttle-base {
-            position: absolute; width: 100px; height: 240px; border-radius: 50px;
+            position: absolute; inset: 0; border-radius: calc(var(--thr-w) / 2);
             background: rgba(255, 255, 255, 0.15); border: 3px solid rgba(255, 255, 255, 0.4);
             overflow: hidden;
         }
@@ -70,47 +88,57 @@
             opacity: 0.8; transition: height 0.1s;
         }
         .throttle-knob {
-            position: absolute; width: 90px; height: 90px; border-radius: 50%;
+            position: absolute;
+            width: calc(var(--thr-w) * 0.9);
+            height: calc(var(--thr-w) * 0.9);
+            border-radius: 50%;
             background: radial-gradient(circle at 30% 30%, #fb923c, #c2410c);
             border: 3px solid rgba(255, 255, 255, 0.9);
-            left: 5px; bottom: 75px; box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            left: calc(var(--thr-w) * 0.05); bottom: 0;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
         }
         
         .action-btn {
-            position: absolute; width: 90px; height: 90px; border-radius: 50%;
+            position: absolute; width: var(--act); height: var(--act); border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            font-weight: bold; color: white; font-size: 16px;
+            font-weight: bold; color: white; font-size: clamp(11px, 1.7vmin, 16px);
             pointer-events: auto; box-shadow: 0 5px 20px rgba(0,0,0,0.4);
             border: 3px solid rgba(255,255,255,0.5);
         }
         .action-btn:active { transform: scale(0.92); }
         
-        .bomb-btn { 
-            bottom: 520px; right: 40px; 
+        .bomb-btn {
+            right: calc(var(--edge) + env(safe-area-inset-right));
+            bottom: calc(var(--edge) + var(--thr-h) + var(--act) + 26px + env(safe-area-inset-bottom));
             background: radial-gradient(circle at 30% 30%, #fbbf24, #b45309);
-            width: 80px; height: 80px; font-size: 14px;
+            width: var(--act-sm); height: var(--act-sm);
         }
         
         .shoot-btn {
-            bottom: 400px; right: 40px;
+            right: calc(var(--edge) + env(safe-area-inset-right));
+            bottom: calc(var(--edge) + var(--thr-h) + 12px + env(safe-area-inset-bottom));
             background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
         }
         
-        .brake-btn { 
-            bottom: 120px; right: 160px; 
+        .brake-btn {
+            right: calc(var(--edge) + var(--act) + 26px + env(safe-area-inset-right));
+            bottom: calc(var(--edge) + env(safe-area-inset-bottom));
             background: radial-gradient(circle at 30% 30%, #60a5fa, #2563eb);
-            width: 80px; height: 80px; font-size: 14px;
+            width: var(--act-sm); height: var(--act-sm);
         }
         
         .dive-btn {
-            bottom: 400px; right: 160px;
+            right: calc(var(--edge) + var(--act) + 26px + env(safe-area-inset-right));
+            bottom: calc(var(--edge) + var(--thr-h) + 12px + env(safe-area-inset-bottom));
             background: radial-gradient(circle at 30% 30%, #a855f7, #6b21a8);
-            width: 80px; height: 80px; font-size: 14px;
+            width: var(--act-sm); height: var(--act-sm);
         }
         
         .radar {
-            position: absolute; top: 100px; right: 20px;
-            width: 160px; height: 160px; border: 3px solid #0f0;
+            position: absolute;
+            top: calc(var(--edge) + 86px + env(safe-area-inset-top));
+            right: calc(var(--edge) + env(safe-area-inset-right));
+            width: var(--radar); height: var(--radar); border: 3px solid #0f0;
             border-radius: 50%; background: rgba(0, 20, 0, 0.9);
             overflow: hidden; pointer-events: none;
         }
@@ -173,8 +201,11 @@
         }
         
         .carrier-health {
-            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            display: flex; gap: 15px; pointer-events: none;
+            position: absolute;
+            bottom: calc(var(--edge) + 54px + env(safe-area-inset-bottom));
+            left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px; pointer-events: none;
+            max-width: 96vw; flex-wrap: wrap; justify-content: center;
         }
         .carrier-bar {
             background: rgba(0,0,0,0.7); border: 2px solid #666;
@@ -187,19 +218,76 @@
         .carrier-bar.destroyed .carrier-hp { color: #666; }
         
         .status-panel {
-            position: absolute; top: 100px; left: 20px;
             background: rgba(0,0,0,0.6); border: 2px solid #0ff;
-            border-radius: 10px; padding: 10px 15px;
-            color: #0ff; font-size: 14px; pointer-events: none;
+            border-radius: 10px; padding: 8px 12px;
+            color: #0ff; font-size: clamp(11px, 1.6vmin, 14px); pointer-events: none;
         }
         
         .compass {
-            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            width: 200px; height: 40px; background: rgba(0,0,0,0.7);
+            position: absolute;
+            bottom: calc(20px + env(safe-area-inset-bottom));
+            left: 50%; transform: translateX(-50%);
+            width: clamp(96px, 28vw, 200px); height: clamp(30px, 4.4vmin, 40px);
+            background: rgba(0,0,0,0.7);
             border: 2px solid #0f0; border-radius: 20px;
             display: flex; align-items: center; justify-content: center;
-            color: #0f0; font-size: 16px; font-weight: bold;
+            color: #0f0; font-size: clamp(12px, 1.9vmin, 16px); font-weight: bold;
             pointer-events: none;
+        }
+
+        /* 矮屏（横屏手机）：HUD 文字整体收紧 */
+        @media (max-height: 470px) {
+            .radar { top: calc(var(--edge) + 8px + env(safe-area-inset-top)); }
+            .game-message { font-size: 16px; padding: 10px; }
+            .warning { font-size: 18px; }
+        }
+
+        /* 左上角：主仪表 + 状态栏竖排堆叠，不再互相压住 */
+        #hud-top-left {
+            position: absolute;
+            top: calc(16px + env(safe-area-inset-top));
+            left: calc(16px + env(safe-area-inset-left));
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            max-width: min(54vw, 340px);
+        }
+        #hud-top-left > * { position: static; max-width: 100%; }
+        #hud-top-left .hud-panel {
+            font-size: clamp(11px, 1.9vmin, 16px);
+            padding: clamp(8px, 1.3vmin, 16px);
+        }
+        /* 右上角模式标签：让开雷达，别被压住 */
+        #ui-layer > .absolute.top-4.right-4 {
+            font-size: clamp(12px, 2.1vmin, 20px);
+            padding: clamp(6px, 1vmin, 12px);
+            top: calc(16px + env(safe-area-inset-top));
+            right: calc(var(--radar) + var(--edge) + 12px + env(safe-area-inset-right));
+        }
+
+        /* 开始菜单：内容超高时可滚动，且从顶端开始排，标题与按钮都不会被裁 */
+        #menu {
+            justify-content: center;
+            justify-content: safe center;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+        }
+        #menu > * { flex: 0 0 auto; }
+
+        @media (max-height: 620px) {
+            #menu h1 { font-size: clamp(22px, 6.4vh, 44px); margin-bottom: 6px; }
+            #menu > p.text-gray-300 { margin-bottom: 12px; font-size: 12px; }
+            .menu-btn { padding: 10px 26px; margin: 5px; font-size: clamp(13px, 2.2vh, 18px); }
+            #menu .mt-8 { margin-top: 10px; }
+            #menu .mt-8 p { font-size: 10px; line-height: 1.35; }
+        }
+
+        /* 超窄屏：罗盘往中间让一点，别压到左侧摇杆；模式标签让位给仪表 */
+        @media (max-width: 420px) {
+            .compass { left: calc(50% + 14px); }
+            #ui-layer > .absolute.top-4.right-4 { display: none; }
         }
     
   /* ---------- 内置 Tailwind 关键工具类（原页面走 CDN，这里本地化以保证离线可用） ---------- */
@@ -272,7 +360,8 @@
   #back-link em{display:none;font-style:normal;white-space:nowrap}
   #back-link:hover em,#back-link:focus-visible em{display:block}
 
-  #back-link{top:168px}
+  /* 返回键放在摇杆正上方，避开左上角仪表堆 */
+  #back-link{top:auto;bottom:calc(14px + var(--joy-w, 180px) + 10px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -284,7 +373,8 @@
 <div id="ui-layer" class="hidden">
     <div class="crosshair"><div class="crosshair-circle"></div></div>
     
-    <div class="absolute top-4 left-4 text-green-400 font-bold text-lg hud-text bg-black/60 p-4 rounded-xl border border-green-500/30">
+    <div id="hud-top-left">
+    <div class="hud-panel text-green-400 font-bold text-lg hud-text bg-black/60 p-4 rounded-xl border border-green-500/30">
         <div class="flex items-center gap-2 mb-2">
             <span class="w-3 h-3 rounded-full bg-green-500 shadow-lg shadow-green-500/50"></span>
             <span>速度: <span id="speed">0</span> km/h</span>
@@ -306,6 +396,7 @@
         <div>🎯 状态: <span id="flight-status">甲板待命</span></div>
         <div id="resupply-timer" class="hidden">⏱️ 补给中: <span id="timer">10</span>秒</div>
         <div id="home-distance">📍 距企业号: <span id="dist-home">0</span>m</div>
+    </div>
     </div>
 
     <div class="absolute top-4 right-4 text-white font-bold text-xl bg-black/60 p-3 rounded-xl border border-white/30">
@@ -1181,8 +1272,7 @@ function setupTouchControls() {
                 state.joystick.active = false;
                 state.joystick.x = 0;
                 state.joystick.pitchCommand = 0;
-                joystickKnob.style.left = '55px';
-                joystickKnob.style.top = '55px';
+                resetJoystickKnob();
                 joystickKnob.classList.remove('active');
                 state.joystick.touchId = null;
                 break;
@@ -1195,29 +1285,42 @@ function setupTouchControls() {
         state.joystick.active = false;
         state.joystick.x = 0;
         state.joystick.pitchCommand = 0;
-        joystickKnob.style.left = '55px';
-        joystickKnob.style.top = '55px';
+        resetJoystickKnob();
         joystickKnob.classList.remove('active');
         state.joystick.touchId = null;
     }, { passive: false });
     
-    function updateJoystick(touch) {
+    /* 摇杆尺寸由 CSS 变量决定：行程与回中位置都按实测边长换算（原始 180px / 55px） */
+    function joystickGeo() {
         const rect = joystickArea.getBoundingClientRect();
+        const knobW = joystickKnob.offsetWidth || 70;
+        return { rect: rect, maxDist: rect.width * 0.3055, off: (rect.width - knobW) / 2 };
+    }
+
+    function resetJoystickKnob() {
+        const g = joystickGeo();
+        joystickKnob.style.left = g.off + 'px';
+        joystickKnob.style.top = g.off + 'px';
+    }
+
+    function updateJoystick(touch) {
+        const geo = joystickGeo();
+        const rect = geo.rect;
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
         
         let dx = touch.clientX - centerX;
         let dy = touch.clientY - centerY;
         const dist = Math.sqrt(dx*dx + dy*dy);
-        const maxDist = 55;
+        const maxDist = geo.maxDist;
         
         if (dist > maxDist) {
             dx = (dx / dist) * maxDist;
             dy = (dy / dist) * maxDist;
         }
         
-        joystickKnob.style.left = (55 + dx) + 'px';
-        joystickKnob.style.top = (55 + dy) + 'px';
+        joystickKnob.style.left = (geo.off + dx) + 'px';
+        joystickKnob.style.top = (geo.off + dy) + 'px';
         
         state.joystick.x = dx / maxDist;
         // 摇杆映射：屏幕Y轴向下为正
@@ -1266,7 +1369,8 @@ function setupTouchControls() {
         value = Math.max(0, Math.min(1, value));
         state.throttle.value = value;
         
-        throttleKnob.style.bottom = (value * (height - 90)) + 'px';
+        const knobH = throttleKnob.offsetHeight || 90;
+        throttleKnob.style.bottom = (value * (height - knobH)) + 'px';
         throttleFill.style.height = (value * 100) + '%';
     }
     

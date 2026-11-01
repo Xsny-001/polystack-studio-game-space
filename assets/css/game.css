@@ -336,6 +336,8 @@ body.game-page {
    ============================================================ */
 
 .flappy-stage {
+  --ratio: 0.5625;
+  --stage-max: 400px;
   max-width: 400px;
 }
 
@@ -636,7 +638,8 @@ body.game-page {
    ============================================================ */
 
 .breakout-stage {
-  max-width: clamp(270px, calc((100dvh - 260px) * 0.75), 540px);
+  --ratio: 0.75;
+  --stage-max: 540px;
 }
 
 /* ============================================================
@@ -977,7 +980,8 @@ body.game-page {
    ============================================================ */
 
 .gomoku-stage {
-  max-width: clamp(300px, calc(100dvh - 320px), 580px);
+  --ratio: 1;
+  --stage-max: 580px;
 }
 
 .gomoku-status {

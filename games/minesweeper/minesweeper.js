@@ -173,8 +173,16 @@
   function resizeBoard() {
     if (!wrap || !config) return;
     var available = Math.max(200, (wrap.clientWidth || stage.clientWidth) - 8);
-    var size = Math.floor((available - 2 * (config.cols - 1)) / config.cols);
-    size = Math.max(16, Math.min(36, size));
+    var fitH = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--fit-h")
+    );
+    var sizeW = Math.floor((available - 2 * (config.cols - 1)) / config.cols);
+    var sizeH = Infinity;
+    if (fitH > 0) {
+      /* 舞台上下各有 10px 内边距，再留 4px 余量 */
+      sizeH = Math.floor((fitH - 24 - 2 * (config.rows - 1)) / config.rows);
+    }
+    var size = Math.max(12, Math.min(36, sizeW, sizeH));
     board.style.setProperty("--cell", size + "px");
   }
 
@@ -506,6 +514,7 @@
   });
 
   window.addEventListener("resize", utils.debounce(resizeBoard, 120));
+  document.addEventListener("fit:resize", resizeBoard);
 
   /* ---------------- 启动 ---------------- */
 

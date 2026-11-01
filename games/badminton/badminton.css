@@ -72,9 +72,9 @@ body {
 #stage {
   position: absolute;
   left: 50%;
-  top: 45%;
+  top: 50%;
   transform: translate(-50%, -50%);
-  width: min(96vw, calc(88vh * 16 / 9), 1100px);
+  width: min(96vw, calc((100dvh - 24px) * 16 / 9), 1100px);
   aspect-ratio: 16 / 9;
   box-shadow: 0 0 0 3px #26305c, 0 10px 40px rgba(0, 0, 0, 0.7);
   background: #0a0e1d;
@@ -257,10 +257,7 @@ body[data-orient="portrait"] #rotate {
   opacity: 0.8;
 }
 
-body[data-orient="portrait"] #stage {
-  top: 39%;
-  width: min(97vw, calc(72vh * 16 / 9));
-}
+/* 竖屏的尺寸与旋转由 fit.js 接管 */
 
 body[data-orient="portrait"] #topbar {
   top: calc(44px + env(safe-area-inset-top));
@@ -389,6 +386,38 @@ body[data-screen="result"] #ctrl > * {
   display: none;
 }
 
+/* ---------- 竖屏自动旋转：HUD 与触控层跟画面一起转 ---------- */
+
+body.rot-port #hud,
+body.rot-port #ctrl {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 100dvh; /* 旋转 90° 后宽高互换 */
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+}
+
+body.rot-port #rotate {
+  display: none;
+}
+
+/* 对局中：返回 / 音效按钮挪到旋转后的「内容顶部」两角，避免压住摇杆 */
+body.rot-port[data-screen="play"] #back {
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(10px + env(safe-area-inset-top));
+  transform: rotate(90deg);
+}
+
+body.rot-port[data-screen="play"] #soundBtn {
+  right: calc(10px + env(safe-area-inset-right));
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: rotate(90deg);
+}
+
 body[data-orient="landscape"] .joy {
   background: rgba(14, 20, 44, 0.3);
   border-color: rgba(74, 90, 156, 0.68);
@@ -409,12 +438,14 @@ body[data-orient="landscape"] .joy .knob {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center; /* 内容超高时退化为顶端对齐，保证可以滚动到第一行 */
   gap: 0.55em;
   font-size: 1em;
   text-align: center;
   padding: calc(2.5% + env(safe-area-inset-top)) 5% calc(2.5% + env(safe-area-inset-bottom));
   background: rgba(6, 9, 20, 0.95);
   overflow-y: auto;
+  overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
@@ -579,22 +610,23 @@ button.big.alt {
 
 @media (max-height: 520px) {
   .panel {
-    gap: 0.36em;
-    padding: 2% 4%;
+    gap: 0.3em;
+    padding: 8px 4% calc(8px + env(safe-area-inset-bottom));
   }
   h1 {
-    font-size: min(1.6em, 10vh);
+    font-size: min(1.45em, 9vh);
     text-shadow: 2px 2px 0 #b3421f, 4px 4px 0 rgba(0, 0, 0, 0.5);
   }
+  .sub {
+    font-size: 0.66em;
+  }
   .help {
-    font-size: 0.64em;
+    font-size: 0.6em;
+    max-height: 34vh;
+    overflow-y: auto;
   }
   #stage {
-    top: 46%;
-    width: min(94vw, calc(94vh * 16 / 9));
-  }
-  body[data-orient="portrait"] #stage {
-    top: 36%;
+    width: min(94vw, calc((100dvh - 24px) * 16 / 9));
   }
 }
 

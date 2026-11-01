@@ -487,6 +487,9 @@
   }
 
   function worldFromPointer(event) {
+    if (window.Fit && window.__BM_FIT__) {
+      return window.Fit.point(event, canvas, window.__BM_FIT__.rot || 0, W, H);
+    }
     var rect = canvas.getBoundingClientRect();
     var w = rect.width || W;
     var h = rect.height || H;
@@ -594,6 +597,13 @@
       var cy = rect.top + rect.height / 2;
       var dx = event.clientX - cx;
       var dy = event.clientY - cy;
+      /* 竖屏时 #ctrl 被整体旋转，屏幕位移要逆旋回摇杆自身坐标系 */
+      var rot = (window.__BM_FIT__ && window.__BM_FIT__.rot) || 0;
+      if (rot) {
+        var sx = dx;
+        dx = dy * rot;
+        dy = -sx * rot;
+      }
       var len = Math.sqrt(dx * dx + dy * dy);
       var ratio = Math.min(1, len / radius);
       if (len > 0.0001) {

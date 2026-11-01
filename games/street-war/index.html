@@ -9,7 +9,20 @@
     <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-        body { background: #0a0a12; overflow: hidden; width: 100vw; height: 100vh; font-family: 'Segoe UI', 'Courier New', monospace; }
+        body { background: #0a0a12; overflow: hidden; width: 100vw; height: 100vh; height: 100dvh; font-family: 'Segoe UI', 'Courier New', monospace; }
+        #hudLayer { position: absolute; inset: 0; pointer-events: none; }
+        #hudLayer > * { pointer-events: none; }
+        #hudLayer > #respawnBtn { pointer-events: auto; }
+        /* 竖屏：画布与 HUD 一起旋转 90°，方向才对得上（菜单 #cover 保持正向） */
+        body.rot-port #hudLayer {
+            inset: auto;
+            left: 50%;
+            top: 50%;
+            width: 100dvh;
+            height: 100dvw;
+            transform: translate(-50%, -50%) rotate(90deg);
+            transform-origin: center center;
+        }
         #gameCanvas { display: block; background: #0a0a12; }
         #ui { position: absolute; top: 20px; left: 20px; color: #e0e0e0; font-size: 14px; text-shadow: 0 0 10px rgba(0,255,255,0.3); pointer-events: none; z-index: 10; }
         #ammoUi { position: absolute; top: 20px; right: 20px; color: #00ff88; font-size: 28px; font-weight: bold; letter-spacing: 2px; text-shadow: 0 0 15px rgba(0,255,136,0.4); pointer-events: none; z-index: 10; }
@@ -324,17 +337,56 @@
         <button id="enterBtn">进入战场</button>
     </div>
     
-    <div id="ui"><div>巷战模拟器 - 战术小队版</div><div style="font-size:12px;color:#888;">WASD移动 | R换弹 | Q切换武器 | 点击地图锁定目标</div></div>
-    <div id="ammoUi">30 / 30</div>
-    <div id="reloadStatus">换弹中...</div>
-    <button id="respawnBtn">立即复活</button>
+    <div id="hudLayer">
+        <div id="ui"><div>巷战模拟器 - 战术小队版</div><div style="font-size:12px;color:#888;">WASD移动 | R换弹 | Q切换武器 | 点击地图锁定目标</div></div>
+        <div id="ammoUi">30 / 30</div>
+        <div id="reloadStatus">换弹中...</div>
+        <button id="respawnBtn">立即复活</button>
+    </div>
     <canvas id="gameCanvas"></canvas>
 
+    <script src="../../assets/js/fit.js"></script>
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
-        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        let fitRot = 0; /* 竖屏时画布整体旋转 90°：逻辑宽 = 视口高 */
+        function resize() {
+            const v = window.Fit ? Fit.vp() : { w: window.innerWidth, h: window.innerHeight };
+            const rot = v.h > v.w * 1.04 ? 1 : 0;
+            fitRot = rot;
+            const lw = rot ? v.h : v.w;
+            const lh = rot ? v.w : v.h;
+            canvas.width = lw;
+            canvas.height = lh;
+            if (rot) {
+                canvas.style.position = 'fixed';
+                canvas.style.left = '50%';
+                canvas.style.top = '50%';
+                canvas.style.width = lw + 'px';
+                canvas.style.height = lh + 'px';
+                canvas.style.transform = 'translate(-50%, -50%) rotate(90deg)';
+            } else {
+                canvas.style.position = '';
+                canvas.style.left = '';
+                canvas.style.top = '';
+                canvas.style.width = '';
+                canvas.style.height = '';
+                canvas.style.transform = '';
+            }
+            document.body.classList.toggle('rot-port', !!rot);
+        }
         resize(); window.addEventListener('resize', resize);
+        window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+
+        /* 屏幕坐标 -> 画布逻辑坐标（含竖屏逆旋转） */
+        function toLogical(clientX, clientY) {
+            if (window.Fit) {
+                return Fit.point({ clientX, clientY }, canvas, fitRot, canvas.width, canvas.height);
+            }
+            const rect = canvas.getBoundingClientRect();
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
 
         const Settings = {
             playerMaxHP: 100,
@@ -3215,7 +3267,7 @@
         }
 
         let moveTouchId = null, fireTouchId = null, mouseTarget = null;
-        function getTouchPos(t) { const rect = canvas.getBoundingClientRect(); return { x: t.clientX - rect.left, y: t.clientY - rect.top }; }
+        function getTouchPos(t) { return toLogical(t.clientX, t.clientY); }
 
         canvas.addEventListener('touchstart', (e) => {
             if (playerState === 'dead') return;
@@ -3289,8 +3341,8 @@
 
         canvas.addEventListener('mousedown', (e) => {
             if (playerState === 'dead') return;
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left, y = e.clientY - rect.top; reloadBtn.updatePos(); weaponBtn.updatePos(); unlockBtn.updatePos();
+            const pos0 = toLogical(e.clientX, e.clientY);
+            const x = pos0.x, y = pos0.y; reloadBtn.updatePos(); weaponBtn.updatePos(); unlockBtn.updatePos();
             if (Math.hypot(x - weaponBtn.x, y - weaponBtn.y) < weaponBtn.r + 20) { switchWeapon(); return; }
             if (Math.hypot(x - reloadBtn.x, y - reloadBtn.y) < reloadBtn.r + 20) { startReload(); return; }
             // 解除锁定按钮
@@ -3322,8 +3374,8 @@
         });
         canvas.addEventListener('mousemove', (e) => {
             if (!mouseTarget || playerState === 'dead') return;
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            const pos1 = toLogical(e.clientX, e.clientY);
+            const x = pos1.x, y = pos1.y;
             if (mouseTarget === 'move') updateMoveJoystick(x, y);
             if (mouseTarget === 'fire') { 
                 // 锁定状态下，鼠标移动不控制方向
