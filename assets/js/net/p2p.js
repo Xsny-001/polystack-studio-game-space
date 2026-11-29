@@ -38,6 +38,11 @@
         name: "cybmy78_football",
         gameId: "7d2a9c34-5e81-4b6f-a0d3-9c4e2178b5f2",
         maxPlayers: 2
+      },
+      badminton: {
+        name: "cybmy78_badminton",
+        gameId: "3f6b1d82-9c74-4e15-8a2b-7d5e0c94f3a8",
+        maxPlayers: 2
       }
     },
     TIMEOUT: {

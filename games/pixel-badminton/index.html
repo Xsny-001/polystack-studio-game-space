@@ -280,6 +280,8 @@
         <button class="opt" data-lv="3">高手</button>
       </div>
     </div>
+    <button class="big" id="onlineBtn" type="button" style="background:#5b6ee1;border-color:#aab8ff;margin-bottom:8px">联机对战</button>
+    <div id="netStatus" hidden style="margin:0 0 10px;font-size:12px;line-height:1.55;color:#aab8ff;text-align:center"></div>
     <button class="big" id="startBtn">START</button>
     <div class="help" id="helpBox"></div>
   </div>
@@ -296,6 +298,8 @@
 </div>
 
 <script src="../../assets/js/common.js"></script>
+<script src="../../assets/vendor/netlib.js"></script>
+<script src="../../assets/js/net/p2p.js"></script>
 <script>
 (() => {
 'use strict';
@@ -637,6 +641,11 @@ const G = {
 let TEAM = { L: [], R: [] };
 let P = makeActor('L', 0, true), A = makeActor('R', 0, false);
 const idxOf = home => home === 'L' ? 0 : 1;
+
+/* 联机：role = null（单机）| 'host' | 'guest'。主机权威，客机只上行输入。 */
+const NET = { online: false, role: null, foeHome: 'R', lastIn: 0, lastSnap: 0,
+              resultShown: false, smashPending: false, prevSmash: 0, lastScore: '' };
+const STATE_NAME = ['menu', 'serve', 'play', 'point', 'over'];
 
 /* 按当前 1V1 / 2V2 / 4V4 与我方真人数量组队。
    真人固定占 0..humans-1 号位（0 号是后场、负责发球），其余位置是人机队友；
@@ -1536,9 +1545,17 @@ function frame(now){
   }
 
   const dtWorld = dtReal * timeScale;
-  acc += dtWorld;
-  let guard = 0;
-  while(acc >= SUB && guard++ < 12){ step(SUB); acc -= SUB; }
+  if(NET.online && NET.role === 'guest'){
+    // 客机：球与对手由主机裁决；只本地推进自己这一侧，让球拍即时跟手
+    acc = 0;
+    if(G.state === 'play' || G.state === 'serve') updatePlayerPaddle(P, dtWorld);
+    netSendInput();
+  } else {
+    acc += dtWorld;
+    let guard = 0;
+    while(acc >= SUB && guard++ < 12){ step(SUB); acc -= SUB; }
+    if(NET.online && NET.role === 'host') netSendSnap();
+  }
   render(dtWorld);
   requestAnimationFrame(frame);
 }
@@ -1591,7 +1608,8 @@ function step(dt){
     ball.x = s.px + s.dir * 4; ball.y = s.py - 14;
     if(G.server !== P.home){
       G.serveTimer += dt;
-      if(G.serveTimer > 0.9){ doServe(A, 'LIFT', 0.45); }
+      // 联机时对面是真人，给足时间自己发球，超时才代发
+      if(G.serveTimer > (NET.online ? 3.0 : 0.9)){ doServe(A, 'LIFT', 0.45); }
     } else {
       // 真人发球：挥拍碰到球即发（发球人也可能是对面的真人）
       const sp = Math.hypot(s.vx, s.vy);
@@ -2214,6 +2232,7 @@ document.querySelectorAll('.opt[data-lv]').forEach(b => b.addEventListener('clic
   document.querySelectorAll('.opt[data-lv]').forEach(x => x.classList.toggle('sel', x === b));
 }));
 el('startBtn').addEventListener('click', () => {
+  if(NET.online) return;                    // 联机中不允许走单机开局
   audioInit();
   if(CYB && CYB.sound) CYB.sound.play('click');
   G.playerHome = selSide; G.level = selLv; G.hangTime = !!selHang;
@@ -2222,15 +2241,190 @@ el('startBtn').addEventListener('click', () => {
   showPanel(null);
   startMatch();
 });
-el('againBtn').addEventListener('click', () => { showPanel(null); startMatch(); });
-el('menuBtn').addEventListener('click', () => { G.state = 'menu'; showPanel('menu'); });
+el('againBtn').addEventListener('click', () => {
+  if(NET.online){
+    if(NET.role === 'guest'){ flashText('等主机开下一局', '#ffd85e'); return; }
+    netRematchHost();
+    return;
+  }
+  showPanel(null); startMatch();
+});
+el('menuBtn').addEventListener('click', () => {
+  if(NET.online){ flashText('联机中请刷新页面重开', '#ffd85e'); return; }
+  G.state = 'menu'; showPanel('menu');
+});
+
+/* ============================================================
+   联机（主机权威）
+   ------------------------------------------------------------
+   主机跑完整物理、每 50ms 广播快照；客机每 33ms 上行输入，
+   本地只预测自己那一侧，球与对手一律以快照为准。
+   ============================================================ */
+function netStart(isHost){
+  NET.online = true;
+  NET.role = isHost ? 'host' : 'guest';
+  NET.foeHome = isHost ? 'R' : 'L';
+  NET.lastIn = 0; NET.lastSnap = 0; NET.resultShown = false;
+  NET.smashPending = false; NET.prevSmash = 0; NET.lastScore = '';
+
+  G.format = 1; G.humans = 1; G.twoPlayer = false;
+  G.hangTime = false;                       // 两端时间流速必须一致，关掉慢动作
+  G.playerHome = isHost ? 'L' : 'R';
+  applyMode(0);                             // 联机统一用拖拽，输入模型最简单可靠
+  buildTeams();
+  layout(); layout();
+  layoutCtrl();
+
+  showPanel(null);
+  if(isHost){
+    startMatch();
+    // startMatch 会重建阵容：改完再接管对面 0 号位
+    const foe = TEAM[NET.foeHome][0];
+    foe.isHuman = true;
+    HUMAN[NET.foeHome] = foe;
+  } else {
+    G.state = 'menu';                       // 等第一个快照把状态推过来
+    G.score = [0, 0]; G.rally = 0;
+    G.stats = { smash: 0, rally: 0, maxRally: 0 };
+  }
+}
+
+function netMyHome(){ return NET.role === 'host' ? 'L' : 'R'; }
+
+/* 主机开下一局：重开后再把对面 0 号位接管回来（startMatch 会重建阵容） */
+function netRematchHost(){
+  showPanel(null);
+  startMatch();
+  const foe = (TEAM[NET.foeHome] || [])[0];
+  if(foe){ foe.isHuman = true; HUMAN[NET.foeHome] = foe; }
+  NET.resultShown = false;
+  NET.lastScore = '';
+}
+
+/* 客机 → 主机：自己那一侧的目标点与按键边沿 */
+function netSendInput(){
+  if(!NET.online || NET.role !== 'guest' || !window.P2P) return;
+  const now = performance.now();
+  if(now - NET.lastIn < 33) return;
+  NET.lastIn = now;
+
+  const inp = P.inp;
+  if(inp.smash > 0.5 && NET.prevSmash <= 0.5) NET.smashPending = true;
+  NET.prevSmash = inp.smash;
+
+  const sw = !!inp.swing;
+  if(sw) inp.swing = false;                 // 边沿发送，本地清掉避免重复
+
+  window.P2P.broadcast('inp', {
+    px: +inp.px.toFixed(1), py: +inp.py.toFixed(1),
+    dn: inp.down ? 1 : 0,
+    sm: NET.smashPending ? 1 : 0,
+    sw: sw ? 1 : 0
+  });
+  NET.smashPending = false;
+}
+
+/* 主机 → 客机：球、双方球员、比分与状态 */
+function netPackActor(a){
+  return [Math.round(a.bx), Math.round(a.px), Math.round(a.py), Math.round(a.by),
+          +a.leanX.toFixed(1), +a.leanY.toFixed(1), +a.charge.toFixed(2),
+          a.swing > 0 ? 1 : 0, a.hitFlash > 0 ? 1 : 0];
+}
+function netSendSnap(){
+  if(!NET.online || NET.role !== 'host' || !window.P2P) return;
+  const now = performance.now();
+  if(now - NET.lastSnap < 50) return;
+  NET.lastSnap = now;
+
+  const l = TEAM['L'][0], r = TEAM['R'][0];
+  if(!l || !r) return;
+  window.P2P.broadcast('snap', {
+    s: STATE_NAME.indexOf(G.state),
+    sc: [G.score[0], G.score[1]],
+    sv: G.server === 'L' ? 0 : 1,
+    ws: G.winSide === 'L' ? 0 : (G.winSide === 'R' ? 1 : -1),
+    rl: G.rally,
+    b: [Math.round(ball.x), Math.round(ball.y),
+        Math.round(ball.vx), Math.round(ball.vy), ball.live ? 1 : 0],
+    a: [netPackActor(l), netPackActor(r)],
+    lm: [Math.round(landMark.x), landMark.on ? 1 : 0]
+  });
+}
+
+/* 主机：把客机输入写进对面 0 号位（并补一条速度采样） */
+function netApplyInput(d){
+  if(!NET.online || NET.role !== 'host' || !d) return;
+  const a = (TEAM[NET.foeHome] || [])[0];
+  if(!a) return;
+  const inp = a.inp;
+  inp.px = d.px; inp.py = d.py;
+  inp.down = !!d.dn; inp.active = true;
+  noteInp(inp, d.px, d.py);
+  if(d.sm) inp.smash = 0.6;
+  if(d.sw){
+    if(G.state === 'serve' && G.server === a.home) doServe(a, 'LIFT', 0.45);
+    else inp.swing = true;
+  }
+}
+
+function netUnpackActor(a, q){
+  a.bx = q[0]; a.px = q[1]; a.py = q[2]; a.by = q[3];
+  a.leanX = q[4]; a.leanY = q[5]; a.charge = q[6];
+  a.swing = q[7] ? Math.max(a.swing, 0.12) : 0;
+  if(q[8]) a.hitFlash = Math.max(a.hitFlash, 0.16);
+}
+
+/* 客机：套用快照 */
+function netApplySnap(d){
+  if(!NET.online || NET.role !== 'guest' || !d || !d.b) return;
+
+  ball.x = d.b[0]; ball.y = d.b[1];
+  ball.vx = d.b[2]; ball.vy = d.b[3];
+  ball.live = !!d.b[4];
+  ball.trail.push(ball.x, ball.y);
+  if(ball.trail.length > 44) ball.trail.splice(0, 2);
+
+  const foe = (TEAM[NET.foeHome] || [])[0];
+  if(foe && d.a && d.a[0]) netUnpackActor(foe, d.a[0]);
+  // 自己这一侧的位置以本地预测为准，只同步打击/蓄力这类反馈
+  if(P && d.a && d.a[1]){
+    P.charge = d.a[1][6];
+    if(d.a[1][7]) P.swing = Math.max(P.swing, 0.12);
+    if(d.a[1][8]) P.hitFlash = Math.max(P.hitFlash, 0.16);
+  }
+
+  G.score[0] = d.sc[0]; G.score[1] = d.sc[1];
+  G.server = d.sv ? 'R' : 'L';
+  G.rally = d.rl;
+  if(d.lm){ landMark.x = d.lm[0]; landMark.on = !!d.lm[1]; }
+
+  const st = STATE_NAME[d.s] || 'play';
+  if(st !== G.state){
+    if(st === 'over'){
+      G.state = 'over';
+      G.winSide = d.ws === 0 ? 'L' : (d.ws === 1 ? 'R' : null);
+      if(!NET.resultShown){ NET.resultShown = true; gameOver(); }
+    } else if(st === 'menu'){
+      G.state = 'menu'; showPanel('menu');
+    } else {
+      G.state = st;
+      if(st === 'serve' || st === 'play'){ NET.resultShown = false; showPanel(null); }
+    }
+  }
+
+  const key = G.score[0] + ':' + G.score[1] + ':' + G.server;
+  if(key !== NET.lastScore){ NET.lastScore = key; updateScoreUI(); }
+}
 
 /* 调试/自动化接口（不影响游戏） */
 window.__BADMIN = { G, ball, input, SHOT, P: () => P, A: () => A, team: () => TEAM, computeShot, start: startMatch,
                     simulate, detect: () => detectGesture(), hit: doHit,
                     slow: () => ({ active: slowActive, scale: +timeScale.toFixed(3) }),
                     stick, swing: () => { const h = HUMAN[P.home]; if(h) h.inp.swing = true; },
-                    mode: m => applyMode(m), human: () => HUMAN };
+                    mode: m => applyMode(m), human: () => HUMAN,
+                    buildTeams, updatePlayerPaddle, showPanel, gameOver, doServe, layout,
+                    landMark, noteInp,
+                    net: { NET, start: netStart, applyInput: netApplyInput, applySnap: netApplySnap } };
 
 /* 初始画面：待机时的静态渲染 */
 buildTeams();           // 菜单阶段也要有球员站在场上
@@ -2243,5 +2437,6 @@ showPanel('menu');
 requestAnimationFrame(frame);
 })();
 </script>
+<script src="net.js"></script>
 </body>
 </html>
