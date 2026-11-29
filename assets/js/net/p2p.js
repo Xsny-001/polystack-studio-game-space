@@ -33,6 +33,11 @@
         name: "cybmy78_gomoku",
         gameId: "5b3e8c21-7d4f-4a96-b1c2-8e6f0a39d7b4",
         maxPlayers: 2
+      },
+      football: {
+        name: "cybmy78_football",
+        gameId: "7d2a9c34-5e81-4b6f-a0d3-9c4e2178b5f2",
+        maxPlayers: 2
       }
     },
     TIMEOUT: {
