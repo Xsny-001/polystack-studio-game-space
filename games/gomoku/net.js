@@ -67,6 +67,8 @@
           paint("连接失败，可继续单机对战", "bad");
         } else if (detail === "stale") {
           paint("网络不太稳定…", "warn");
+        } else if (detail === "lonely") {
+          paint("一直没连上对手 · 若对方也进了房间，可能是网络限制（换 Wi-Fi/关代理再试）", "bad");
         }
       },
 
@@ -74,13 +76,9 @@
         hook.online = true;
         hook.color = r.isHost ? 1 : 2;
         hook.readonly = false;
-        hook.pending = !r.isHost;
-
-        if (!r.isHost) {
-          global.setTimeout(function () {
-            hook.pending = false;
-          }, 4200);
-        }
+        /* 双方都等对手真正连上再放行落子：
+           否则子已经落下、消息却发不出去，两边棋盘就分了叉 */
+        hook.pending = true;
 
         var g = G();
         if (g && g.restart) g.restart();

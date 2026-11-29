@@ -42,9 +42,10 @@
     paint("正在连接联机服务器…");
 
     global.P2P.enter("football", {
-      onStatus: function (s) {
+      onStatus: function (s, detail) {
         if (s === "signaling" || s === "searching") paint("正在寻找对手…");
         else if (s === "error") paint("连接失败，可继续单机对战");
+        else if (detail === "lonely") paint("一直没连上对手 · 若对方也进了房间，可能是网络限制（换 Wi-Fi/关代理再试）");
       },
 
       onReady: function (r) {
@@ -56,6 +57,18 @@
             : "已加入房间 · 你控红队"
         );
         mountChat();
+        /* 联机等待期间点「开球」不会连累对方，但要提醒当前是单机 */
+        var sb = document.getElementById("startBtn");
+        if (sb && !sb.__netBound) {
+          sb.__netBound = true;
+          sb.addEventListener(
+            "click",
+            function () {
+              if (!global.P2P.peerCount) paint("还没匹配到对手 · 现在开球是单机对局");
+            },
+            true
+          );
+        }
       },
 
       onPeerJoin: function () {

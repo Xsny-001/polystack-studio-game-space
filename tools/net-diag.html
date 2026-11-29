@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>联机自检 · 崔彦斌的游戏空间</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0; padding: 20px;
+        font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: #0b1020; color: #dce4ff;
+      }
+      h1 { font-size: 18px; margin: 0 0 6px; }
+      p { color: #8fa2cc; margin: 0 0 14px; }
+      button {
+        font: inherit; padding: 8px 16px; margin: 0 8px 12px 0;
+        border-radius: 8px; border: 1px solid #3a4a7a;
+        background: #1a2440; color: #dce4ff; cursor: pointer;
+      }
+      button:active { background: #24325a; }
+      table { border-collapse: collapse; width: 100%; max-width: 640px; margin-bottom: 14px; }
+      td { padding: 6px 10px; border-bottom: 1px solid #1e2a48; }
+      td:first-child { color: #8fa2cc; width: 130px; }
+      .ok { color: #5ee0a0; }
+      .bad { color: #ff7b7b; }
+      .warn { color: #ffd166; }
+      pre {
+        background: #12192e; padding: 12px; border-radius: 10px;
+        overflow: auto; max-height: 300px; font-size: 12px; color: #a8b8e0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>联机自检</h1>
+    <p>
+      两台设备各开一次本页，都点「进入大厅」。20 秒内 peers 到 1 就说明能互通；<br />
+      若一直是 0，看下面的「候选」一行：只有 host 代表打洞失败，symmetric NAT 或网络封锁。
+    </p>
+
+    <button id="go">进入大厅</button>
+    <button id="copy">复制报告</button>
+
+    <table>
+      <tr><td>信令状态</td><td id="state">未开始</td></tr>
+      <tr><td>房间</td><td id="room">—</td></tr>
+      <tr><td>身份</td><td id="role">—</td></tr>
+      <tr><td>已连接对手</td><td id="peers">0</td></tr>
+      <tr><td>候选类型</td><td id="cands">—</td></tr>
+      <tr><td>ICE 错误</td><td id="err">—</td></tr>
+    </table>
+
+    <pre id="log">点「进入大厅」开始。</pre>
+
+    <script src="../assets/vendor/netlib.js"></script>
+    <script src="../assets/js/net/p2p.js?v=20261129"></script>
+    <script>
+      (function () {
+        var $ = function (id) { return document.getElementById(id); };
+        var lines = [];
+        var started = false;
+
+        function log(t) {
+          var d = new Date();
+          lines.push(
+            ("0" + d.getMinutes()).slice(-2) + ":" +
+            ("0" + d.getSeconds()).slice(-2) + "  " + t
+          );
+          if (lines.length > 40) lines.shift();
+          $("log").textContent = lines.join("\n");
+        }
+
+        if (!window.P2P) {
+          $("state").textContent = "联机组件未加载（netlib/p2p.js 加载失败）";
+          $("state").className = "bad";
+          return;
+        }
+
+        function render() {
+          var d = P2P.diag();
+          $("state").textContent = d.state;
+          $("room").textContent = d.room || "—";
+          $("role").textContent = d.isHost ? "房主" : d.state === "guest" ? "客机" : "—";
+          $("peers").textContent = String(d.peers);
+          $("peers").className = d.peers > 0 ? "ok" : "warn";
+
+          var keys = Object.keys(d.candidates || {});
+          if (!keys.length) {
+            $("cands").textContent = "还没收集到";
+            $("cands").className = "warn";
+          } else {
+            $("cands").textContent = keys
+              .map(function (k) { return k + " × " + d.candidates[k]; })
+              .join("  ");
+            $("cands").className = d.candidates.srflx || d.candidates.relay ? "ok" : "bad";
+          }
+
+          $("err").textContent = d.lastIceError || "无";
+          $("err").className = d.lastIceError ? "warn" : "";
+        }
+
+        setInterval(function () { if (started) render(); }, 500);
+
+        $("go").onclick = function () {
+          if (started) return;
+          started = true;
+          log("请求登录…");
+          P2P.enter("lobby", {
+            onStatus: function (s, detail) {
+              var d = detail
+                ? typeof detail === "string" ? detail : JSON.stringify(detail)
+                : "";
+              log("状态 " + s + (d ? " / " + d : ""));
+              render();
+            },
+            onReady: function (r) {
+              log("就位：" + (r.isHost ? "房主" : "客机") + " 房间码 " + (r.code || "?"));
+              render();
+            },
+            onPeerJoin: function () {
+              log("对手已连上 ✅");
+              render();
+            },
+            onPeerLeave: function () { log("对手离开"); render(); },
+            onMessage: function () {},
+            onError: function (e) { log("错误：" + (e && e.message)); }
+          }).then(function () {
+            log("enter 完成");
+          }).catch(function (e) {
+            log("enter 失败：" + (e && e.message));
+            $("state").textContent = "失败：" + (e && e.message);
+            $("state").className = "bad";
+          });
+        };
+
+        $("copy").onclick = function () {
+          var d = P2P.diag();
+          var txt = JSON.stringify({
+            ua: navigator.userAgent,
+            diag: d,
+            log: lines
+          }, null, 2);
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(txt).then(function () {
+              log("报告已复制到剪贴板");
+            }, function () {
+              log("复制失败，请手动选中下面的文本");
+            });
+          }
+          $("log").textContent = txt;
+        };
+      })();
+    </script>
+  </body>
+</html>

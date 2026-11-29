@@ -74,8 +74,8 @@
 <script src="../../assets/js/common.js"></script>
 <script src="../../assets/js/fit.js"></script>
 <script src="../../assets/vendor/netlib.js"></script>
-<script src="../../assets/js/net/p2p.js"></script>
-<script src="../../assets/js/net/chat.js"></script>
+<script src="../../assets/js/net/p2p.js?v=20261129"></script>
+<script src="../../assets/js/net/chat.js?v=20261129"></script>
 <script>
 (function(){
   var frame=document.getElementById('frame');
@@ -184,6 +184,6 @@ resetTeams(0);draw();requestAnimationFrame(loop);
 window.__FOOTBALL={G,ball,get players(){return players},controls,start:startGame,step:update,shoot,pass,goal,finish,reset:resetTeams,net:{NET:NET,applyInput:netApplyInput,applySnap:netApplySnap,startOnline:function(isHost){NET.online=true;NET.role=isHost?'host':'guest';NET.lastInput=0;NET.lastSnap=0;G.mode='online';startGame()},stopOnline:function(){NET.online=false;NET.role=null;G.mode='single'}}};
 })();
 </script>
-<script src="net.js"></script>
+<script src="net.js?v=20261129"></script>
 </body>
 </html>

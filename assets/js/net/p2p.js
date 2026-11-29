@@ -46,16 +46,128 @@
       }
     },
     TIMEOUT: {
-      ready: 8000,
-      settle: 500,
+      /* 信令建连：海外服务器 + 国内网络，8 秒偏紧，放宽到 12 秒 */
+      ready: 12000,
+      /* 建房后等对手同时建房的时间，太短会两边各建各的 */
+      settle: 1000,
       ping: 20000,
       stale: 60000,
       beat: 30000,
-      revive: 3000,
+      /* 进房后多久没连上 peer 才认定是残骸房。
+         原来是 3 秒——跨网络 ICE 打洞经常要 5~15 秒，
+         3 秒就重建会让两端不停错开，表现为"各玩各的"。 */
+      revive: 15000,
       roomTtl: 120000
     },
     RETRY: { times: 3, backoff: [300, 600, 1200] }
   };
+
+  /* ---------------- ICE 增强 ----------------
+     官方默认只给 stun.l.google.com + poki 的 TURN。
+     国内网络下 google STUN 不可达、部分宽带/移动网封 UDP 3478，
+     结果只能拿到 host 候选，跨网络必然连不上——
+     表现就是：房间建好了，但两个人永远配不上（各玩各的）。
+     这里做两件事，只增不减：
+       1) 补国内可达的 STUN，尽量走 P2P 打洞直连；
+       2) 给 TURN 额外派生 tcp / tls(5349) 传输，绕开 UDP 封锁。 */
+
+  var ICE = {
+    stun: [
+      "stun:stun.miwifi.com:3478",
+      "stun:stun.chat.bilibili.com:3478",
+      "stun:stun.qq.com:3478",
+      "stun:stun.l.google.com:19302"
+    ],
+    cands: [],
+    lastError: null
+  };
+
+  function iceConfig() {
+    return {
+      iceServers: [
+        { urls: ICE.stun.slice() },
+        /* 这条会被 netlib 运行时换成带凭据的 Cloudflare TURN */
+        { urls: "turn:turn.rtc.poki.com" }
+      ]
+    };
+  }
+
+  function installIcePatch() {
+    var Orig = global.RTCPeerConnection;
+    if (!Orig || global.__P2P_ICE_PATCHED__) return;
+    global.__P2P_ICE_PATCHED__ = true;
+
+    function derive(servers) {
+      var extra = [];
+      for (var i = 0; i < servers.length; i++) {
+        var s = servers[i];
+        if (!s || !s.urls || !s.username) continue;
+        var urls = typeof s.urls === "string" ? [s.urls] : s.urls;
+        for (var k = 0; k < urls.length; k++) {
+          var u = String(urls[k] || "");
+          if (u.indexOf("turn:") !== 0 || /transport=tcp/.test(u)) continue;
+          var base = u.split("?")[0];
+          var host = base.replace(/^turn:/, "").replace(/:3478$/, "");
+          extra.push({
+            urls: base + "?transport=tcp",
+            username: s.username,
+            credential: s.credential
+          });
+          /* TLS 走 443/5349，企业网和移动网最难封的一条路 */
+          extra.push({
+            urls: "turns:" + host + ":5349?transport=tcp",
+            username: s.username,
+            credential: s.credential
+          });
+        }
+      }
+      return extra;
+    }
+
+    function Wrapped(cfg) {
+      var c = cfg;
+      if (c && c.iceServers) {
+        var list = c.iceServers;
+        var hasStun = false;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && String(list[i].urls || "").indexOf("stun:") >= 0) hasStun = true;
+        }
+        var next = list.slice();
+        if (!hasStun) next.push({ urls: ICE.stun.slice() });
+        var extra = derive(list);
+        for (var j = 0; j < extra.length; j++) next.push(extra[j]);
+
+        c = {};
+        for (var key in cfg) {
+          if (Object.prototype.hasOwnProperty.call(cfg, key)) c[key] = cfg[key];
+        }
+        c.iceServers = next;
+      }
+
+      var pc = new Orig(c);
+
+      try {
+        pc.addEventListener("icecandidate", function (e) {
+          if (!e.candidate || !e.candidate.candidate) return;
+          var m = /typ (\w+)/.exec(e.candidate.candidate);
+          if (m) ICE.cands.push(m[1]);
+        });
+        pc.addEventListener("icecandidateerror", function (e) {
+          ICE.lastError = (e && (e.errorText || e.errorCode)) || "ice error";
+        });
+        pc.addEventListener("connectionstatechange", function () {
+          if (pc.connectionState === "failed") ICE.lastError = "connection failed";
+        });
+      } catch (err) {}
+
+      return pc;
+    }
+
+    Wrapped.prototype = Orig.prototype;
+    global.RTCPeerConnection = Wrapped;
+  }
+
+  installIcePatch();
 
   var ERR = {
     AUTH: "auth",
@@ -315,6 +427,7 @@
   function bindLink(n) {
     n.on("connected", function (peer) {
       if (!peer) return;
+      stopLonelyWatch();
       readyPeers[peer.id] = true;
       sendEnvelope("__hello", { nick: nickOf() }, peer.id);
       emit("peer-join", peer.id);
@@ -444,6 +557,33 @@
     }
   }
 
+  /* 进房后长时间没有任何真 peer：说明打洞/中继没成功，
+     与其让玩家以为"在等人"，不如明确告诉他是网络连不通。 */
+  var lonelyTimer = null;
+
+  function startLonelyWatch() {
+    stopLonelyWatch();
+    lonelyTimer = global.setTimeout(function () {
+      lonelyTimer = null;
+      if ((state === "hosting" || state === "guest") && livePeers().length === 0) {
+        if (global.console) global.console.warn("[P2P] no peer after 20s:", JSON.stringify(P2P.diag()));
+        emit("status", { state: state, detail: "lonely" });
+        if (handlers.onStatus) {
+          try {
+            handlers.onStatus(state, "lonely");
+          } catch (e) {}
+        }
+      }
+    }, 20000);
+  }
+
+  function stopLonelyWatch() {
+    if (lonelyTimer !== null) {
+      global.clearTimeout(lonelyTimer);
+      lonelyTimer = null;
+    }
+  }
+
   /* ---------------- 房间发现与建立 ---------------- */
 
   function findRoom(name, maxPlayers, excludeCode) {
@@ -460,12 +600,14 @@
           if (excludeCode && item.code === excludeCode) continue;
           var cd = item.customData;
           if (!cd || cd.room !== name) continue;
-          if (!item.hasPassword) continue; /* 只认我们自己的加密房 */
-          if ((item.playerCount || 0) < 1) continue; /* 空房是残骸，不进去 */
-          if (item.playerCount >= maxPlayers) continue;
+          /* 只认我们自己的加密房；字段缺失时不要误杀 */
+          if (item.hasPassword === false) continue;
+          if ((item.playerCount || 0) >= maxPlayers) continue;
           /* 优先选心跳最新的房；超过 TTL 没心跳的视为残骸，直接忽略 */
           var ts = cd.ts || 0;
           if (!ts || Date.now() - ts > CONFIG.TIMEOUT.roomTtl) continue;
+          /* 刚建好、人数还没上报的房也要认，否则两端会各建各的 */
+          if ((item.playerCount || 0) < 1 && Date.now() - ts > 5000) continue;
           if (ts > bestTs) {
             bestTs = ts;
             best = item;
@@ -545,6 +687,7 @@
     selfId = net.id || "";
     lastRecvAt = Date.now();
     startPing();
+    startLonelyWatch();
     setState(host ? "hosting" : "guest", { code: info && info.code, isHost: host });
     if (!host && !reviveTried) {
       reviveTried = true;
@@ -701,7 +844,7 @@
 
     function openSignaling() {
       setState("signaling");
-      net = new global.netlib.Network(cfg.gameId);
+      net = new global.netlib.Network(cfg.gameId, iceConfig());
       bindLink(net);
       return waitReady(net, CONFIG.TIMEOUT.ready).catch(function (e) {
         /* 信令偶发超时（Poki 限流或网络抖动）时重连一次 */
@@ -747,6 +890,7 @@
 
   function leave() {
     stopPing();
+    stopLonelyWatch();
     var closing = net;
     net = null;
     host = false;
@@ -794,6 +938,27 @@
 
     enter: enter,
     leave: leave,
+
+    /* 连接自检：控制台执行 P2P.diag() 可看到候选类型与实际状态。
+       cands 里出现 srflx / relay 才说明能跨网络；只有 host 代表打洞没成功。 */
+    diag: function () {
+      var tally = {};
+      for (var i = 0; i < ICE.cands.length; i++) {
+        var t = ICE.cands[i];
+        tally[t] = (tally[t] || 0) + 1;
+      }
+      return {
+        state: state,
+        isHost: host,
+        room: roomKey,
+        peers: livePeers().length,
+        peerCount: livePeers().length,
+        candidates: tally,
+        lastIceError: ICE.lastError,
+        stun: ICE.stun.slice(),
+        online: !!global.navigator.onLine
+      };
+    },
 
     broadcast: function (type, data, opts) {
       return sendEnvelope(type, data, "", opts && opts.channel);

@@ -42,9 +42,10 @@
     paint("正在连接联机服务器…");
 
     global.P2P.enter("badminton", {
-      onStatus: function (s) {
+      onStatus: function (s, detail) {
         if (s === "signaling" || s === "searching") paint("正在寻找对手…");
         else if (s === "error") paint("连接失败，可继续单机对战");
+        else if (detail === "lonely") paint("一直没连上对手 · 若对方也进了房间，可能是网络限制（换 Wi-Fi/关代理再试）");
       },
 
       onReady: function (r) {
@@ -54,6 +55,18 @@
             ? "房间已建好，等对手进来 · 你控左场（P1）"
             : "已加入房间 · 你控右场（P2）"
         );
+        /* 联机等待期间点 START 只是开单机，提醒一下别误会 */
+        var sb = document.getElementById("startBtn");
+        if (sb && !sb.__netBound) {
+          sb.__netBound = true;
+          sb.addEventListener(
+            "click",
+            function () {
+              if (!global.P2P.peerCount) paint("还没匹配到对手 · 现在开始是单机对局");
+            },
+            true
+          );
+        }
         // 有时对手比 ready 先到
         if (global.P2P.peerCount >= 1) begin(!!global.P2P.isHost);
       },
