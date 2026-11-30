@@ -155,7 +155,7 @@ npx serve .
 > 这是当前采用的方式。项目没有任何构建步骤，Pages 直接托管仓库根目录。
 
 1. 打开 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**。
-2. 授权 GitHub，选择仓库 `Xsny-001/cuiyanbin-game-space`，生产分支选 `main`。
+2. 授权 GitHub，选择仓库 `Xsny-001/polystack-studio-game-space`，生产分支选 `main`。
 3. 构建设置：
    - **Framework preset**：`None`
    - **Build command**：留空（本项目无需构建）
@@ -189,7 +189,7 @@ Pages 项目 → **Custom domains** → **Set up a domain**，填入 `cybmy78.cc
 
 ```json
 {
-  "name": "cuiyanbin-game-space",
+  "name": "polystack-studio-game-space",
   "compatibility_date": "2026-10-25",
   "assets": { "directory": ".", "not_found_handling": "404-page" }
 }
