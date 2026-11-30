@@ -7,5 +7,5 @@
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#g)" />
   <rect x="4" y="4" width="56" height="56" rx="13" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5" />
-  <text x="32" y="45" text-anchor="middle" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif" font-size="33" font-weight="700" fill="#080a12">崔</text>
+  <text x="32" y="41" text-anchor="middle" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="34" font-weight="800" fill="#080a12">P</text>
 </svg>

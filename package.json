@@ -2,7 +2,7 @@
   "name": "cuiyanbin-game-space",
   "version": "1.0.0",
   "private": true,
-  "description": "崔彦斌的游戏空间 - 纯静态小游戏合集",
+  "description": "Polystack Studio 游戏空间 - 纯静态小游戏合集",
   "scripts": {
     "dev": "wrangler pages dev .",
     "deploy": "wrangler pages deploy .",

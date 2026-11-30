@@ -1,4 +1,4 @@
-# 崔彦斌的游戏空间
+# Polystack Studio 游戏空间
 
 一个纯静态的免费在线小游戏网站，包含 17 款经典小游戏。单机部分完全在浏览器本地运行，不需要登录，成绩只存 `localStorage`；另有「联机大厅」提供门禁与大厅聊天，对局走 WebRTC P2P，仓库里没有任何后端代码，也没有数据库。3D 空战所需的 Three.js、联机所需的 Netlib 均已随仓库内置，可直接部署到 **Cloudflare Workers**、**Cloudflare Pages**（或任意静态托管）。
 
@@ -286,4 +286,4 @@ Pages 项目 → **Custom domains** → **Set up a domain**，填入 `cybmy78.cc
 
 ## License
 
-[MIT](./LICENSE) © 2026 崔彦斌
+[MIT](./LICENSE) © 2026 Polystack Studio
