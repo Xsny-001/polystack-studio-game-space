@@ -31,8 +31,15 @@
   #serveTip.on{opacity:1}
   #rallyTip{font-size:10px;color:#7f97ab;letter-spacing:1px;height:12px}
 
-  #serveBtn{position:fixed;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px));transform:translateX(-50%);z-index:7;display:none;min-width:132px;padding:12px 20px;border:0;border-radius:999px;background:var(--lime);color:#0b1a06;font:inherit;font-size:14px;font-weight:900;letter-spacing:4px;box-shadow:0 6px 0 #6d9225,0 10px 30px #0009;cursor:pointer}
-  #serveBtn:active{transform:translateX(-50%) translateY(4px);box-shadow:0 2px 0 #6d9225}
+  #spinBar{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(20px,calc(env(safe-area-inset-bottom) + 10px));z-index:7;display:none;flex-direction:column;gap:6px;padding:8px 9px;border:1px solid #24455c;border-radius:14px;background:#06121bcc;backdrop-filter:blur(6px)}
+  body.state-serve #spinBar{display:flex}
+  #spinBar .lab{font-size:9px;letter-spacing:2px;color:#7f97ab}
+  #spinBar .chips{display:flex;gap:5px}
+  .spin{padding:7px 9px;border:1px solid #2e4a60;border-radius:9px;background:#0b1a26;color:#cfe2f2;font:inherit;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer;white-space:nowrap}
+  .spin.active{background:var(--lime);border-color:var(--lime);color:#0b1a06}
+  #serveBtn{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(24px,calc(env(safe-area-inset-bottom) + 14px));z-index:7;display:none;min-width:120px;padding:12px 20px;border:0;border-radius:999px;background:var(--lime);color:#0b1a06;font:inherit;font-size:14px;font-weight:900;letter-spacing:4px;box-shadow:0 6px 0 #6d9225,0 10px 30px #0009;cursor:pointer}
+  #serveBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #6d9225}
+  body.state-serve.playing #hintBar{opacity:0}
   body.state-serve #serveBtn{display:block}
   #hintBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;font-size:10px;color:#7f97ab;letter-spacing:1px;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.6}
   body.playing #hintBar{opacity:.55}
@@ -58,6 +65,13 @@
   .kbd{display:inline-block;border:1px solid #33506a;border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:9px;color:#c9dcec;background:#0d1b26}
   .result{font-size:52px;font-weight:900;letter-spacing:2px;margin:10px 0 4px;font-variant-numeric:tabular-nums}
   .result span{color:var(--lime)}
+  @media(max-width:430px){
+    #spinBar{left:50%;transform:translateX(-50%);bottom:max(84px,calc(env(safe-area-inset-bottom) + 74px));padding:6px 8px;border-radius:12px}
+    #spinBar .lab{display:none}
+    .spin{padding:7px 9px;font-size:10px;letter-spacing:0}
+    #serveBtn{left:50%;right:auto;transform:translateX(-50%);bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));min-width:140px}
+    #serveBtn:active{transform:translateX(-50%) translateY(4px)}
+  }
   @media(max-width:560px){
     .brand{display:none}
     .btn{padding:6px 8px;font-size:11px}
@@ -104,7 +118,16 @@
 </div>
 
 <button id="serveBtn" type="button">发 球</button>
-<div id="hintBar">拖动屏幕控制球拍 · 用球拍边缘击球可以打出角度</div>
+<div id="spinBar">
+  <div class="lab">发球旋转</div>
+  <div class="chips">
+    <button class="spin active" data-spin="none" type="button">不转</button>
+    <button class="spin" data-spin="top" type="button">上旋</button>
+    <button class="spin" data-spin="back" type="button">下旋</button>
+    <button class="spin" data-spin="side" type="button">侧旋</button>
+  </div>
+</div>
+<div id="hintBar">拖动屏幕控制球拍 · 上下滑加转，左右滑出侧旋</div>
 
 <div class="overlay" id="menu">
   <div class="panel">
@@ -126,7 +149,8 @@
     <div class="help">
       <b>手机</b>　在屏幕上拖动，球拍跟着手指走；横向决定落点，纵向决定弧线高低。<br>
       <b>电脑</b>　鼠标移动控制球拍，<span class="kbd">空格</span> 发球，<span class="kbd">P</span> 暂停。<br>
-      <b>技巧</b>　用球拍边缘碰球，球会斜着飞出去；击球点越高，弧线越压。
+      <b>发球</b>　左下角选旋转：上旋冲、下旋短、侧旋拐；<span class="kbd">空格</span> 或点发球出手。<br>
+      <b>技巧</b>　击球时手指上滑带上旋、下滑搓下旋、横滑出侧旋；用球拍边缘碰球，球会斜着飞出去。
     </div>
   </div>
 </div>
@@ -427,13 +451,15 @@ const G = {
   server: 0,             // 0 = 我, 1 = AI
   lastHitter: 0,
   rally: 0,
-  nearBounces: 0,
-  farBounces: 0,
   serveTimer: 0,
   pointTimer: 0,
   prevState: 'play',
   aiOffset: 0,
   aiThink: 0,
+  bouncesOpp: 0,
+  bouncesOwn: 0,
+  lastSpin: '',
+  spinChoice: 'none',
   shake: 0,
   t: 0
 };
@@ -442,11 +468,13 @@ const ball = {
   x: 0, y: 0.25, z: PADDLE_Z - 0.12,
   vx: 0, vy: 0, vz: 0,
   prevZ: PADDLE_Z - 0.12,
+  spin: 0,
+  side: 0,
   live: false
 };
 
-const me = { x: 0, y: 0.30, tx: 0, ty: 0.30 };
-const ai = { x: 0, y: 0.28, vx: 0 };
+const me = { x: 0, y: 0.30, z: PADDLE_Z, tx: 0, ty: 0.30, pvx: 0, pvy: 0, tz: PADDLE_Z };
+const ai = { x: 0, y: 0.28, z: -PADDLE_Z, tz: -PADDLE_Z, vx: 0 };
 
 /* ---------------- 菜单设置持久化 ---------------- */
 const saved = window.CYB ? CYB.store.get('pingpong3d.settings', {}) : {};
@@ -470,12 +498,21 @@ function syncChoices(){
 
 /* ---------------- 输入 ---------------- */
 let dragging = false;
+const lastP = { x: 0, y: 0, t: 0 };
 function applyPointer(clientX, clientY){
   const r = canvas.getBoundingClientRect();
   const nx = clamp((clientX - r.left) / r.width, 0, 1);
   const ny = clamp((clientY - r.top) / r.height, 0, 1);
   me.tx = (nx - 0.5) * 1.52;
   me.ty = clamp(0.13 + (1 - ny) * 0.45, 0.14, 0.58);
+
+  const now = performance.now();
+  if (lastP.t){
+    const dt = Math.max(0.01, (now - lastP.t) / 1000);
+    me.pvx = lerp(me.pvx, (clientX - lastP.x) / dt, 0.45);
+    me.pvy = lerp(me.pvy, (clientY - lastP.y) / dt, 0.45);
+  }
+  lastP.x = clientX; lastP.y = clientY; lastP.t = now;
 }
 canvas.addEventListener('pointerdown', function(e){
   dragging = true;
@@ -505,14 +542,15 @@ function speedBase(){
   return G.diff === 'easy' ? 4.2 : G.diff === 'hard' ? 5.4 : 4.8;
 }
 
-function hitBall(paddleX, paddleY, byPlayer){
+function hitBall(paddleX, paddleY, byPlayer, opt){
+  opt = opt || {};
   const rel = clamp((ball.x - paddleX) / 0.105, -1, 1);
-  const base = speedBase() + Math.min(1.6, G.rally * 0.05);
+  const base = (speedBase() + Math.min(1.6, G.rally * 0.05)) * (opt.speedMul || 1);
   const sign = byPlayer ? -1 : 1;
   let vx = rel * base * 0.44;
   const remain = Math.sqrt(Math.max(0.6, base * base - vx * vx));
   let vz = remain * sign;
-  let vy = 1.05 + (paddleY - 0.06) * 2.6 + Math.random() * 0.12;
+  let vy = (opt.vy || 1.05) + (paddleY - 0.06) * 2.6 + Math.random() * 0.12;
 
   // 保证过网：换算到网面处不低于 0.19m
   const dist = Math.abs(ball.z);
@@ -523,15 +561,20 @@ function hitBall(paddleX, paddleY, byPlayer){
   ball.vx = vx;
   ball.vy = vy;
   ball.vz = vz;
+  ball.spin = opt.spin || 0;
+  ball.side = opt.side || 0;
   ball.live = true;
   G.lastHitter = byPlayer ? 0 : 1;
+  G.bouncesOpp = 0;
+  G.bouncesOwn = 0;
+  G.lastSpin = ball.spin > 0.25 ? '上旋' : ball.spin < -0.25 ? '下旋'
+             : Math.abs(ball.side) > 0.25 ? '侧旋' : '不转';
   G.rally++;
-  G.nearBounces = 0;
-  G.farBounces = 0;
   G.aiOffset = (Math.random() * 2 - 1) * DIFF[G.diff].err;
   burst(ball.x, ball.y, ball.z, byPlayer ? 0xc8ff4d : 0x7fb6ff);
   beep(rel > 0.55 || rel < -0.55 ? 'hit' : 'bounce');
   G.shake = Math.min(G.shake + 0.6, 2.2);
+  updateScore();
 }
 
 function serveNow(){
@@ -540,13 +583,37 @@ function serveNow(){
   ball.z = PADDLE_Z - 0.12;
   ball.vx = ball.vy = ball.vz = 0;
   ball.live = false;
-  G.nearBounces = 0; G.farBounces = 0; G.rally = 0;
+  G.bouncesOpp = 0; G.bouncesOwn = 0; G.rally = 0;
   G.serveTimer = 0;
+}
+
+const SERVE_SPIN = {
+  none: { label: '不转', spin: 0,     side: 0,    speedMul: 1.00, vy: 1.05 },
+  top:  { label: '上旋', spin: 0.85,  side: 0,    speedMul: 1.04, vy: 1.10 },
+  back: { label: '下旋', spin: -0.90, side: 0,    speedMul: 0.70, vy: 1.22 },
+  side: { label: '侧旋', spin: 0,     side: 0.95, speedMul: 0.98, vy: 1.12 }
+};
+function serveSide(){
+  if (me.x > 0.05) return -1;
+  if (me.x < -0.05) return 1;
+  return Math.random() < 0.5 ? -1 : 1;
 }
 
 function doServe(){
   if (G.state !== 'serve' || G.server !== 0) return;
-  hitBall(me.x, me.y, true);
+  const cfg = SERVE_SPIN[G.spinChoice] || SERVE_SPIN.none;
+  // 发球前把球固定在拍前，避免用到上一拍的旧坐标
+  me.z = me.tz = PADDLE_Z;
+  ball.x = me.x;
+  ball.y = 0.30;
+  ball.z = PADDLE_Z - 0.12;
+  ball.prevZ = ball.z;
+  hitBall(me.x, me.y, true, {
+    spin: cfg.spin,
+    side: cfg.side ? serveSide() * cfg.side : 0,
+    speedMul: cfg.speedMul,
+    vy: cfg.vy
+  });
   G.state = 'play';
   document.body.className = 'state-play';
   document.body.classList.add('playing');
@@ -558,10 +625,18 @@ function doServe(){
 function aiServe(){
   ai.x = clamp((Math.random() * 2 - 1) * 0.55, -0.8, 0.8);
   ai.y = 0.12 + Math.random() * 0.1;
+  ai.z = ai.tz = -PADDLE_Z;
   ball.x = ai.x;
   ball.y = 0.30;
   ball.z = -PADDLE_Z + 0.12;
-  hitBall(ai.x, ai.y, false);
+  const pick = ['none', 'none', 'top', 'back', 'side'][Math.floor(Math.random() * 5)];
+  const cfg = SERVE_SPIN[pick];
+  hitBall(ai.x, ai.y, false, {
+    spin: cfg.spin,
+    side: cfg.side ? (Math.random() < 0.5 ? -1 : 1) * cfg.side : 0,
+    speedMul: cfg.speedMul,
+    vy: cfg.vy
+  });
   G.state = 'play';
   document.body.className = 'state-play';
 }
@@ -573,7 +648,7 @@ function award(who, reason){
   G.server = who;
   G.state = 'point';
   G.pointTimer = 1.25;
-  showTip(who === 0 ? '得分！' : (reason || '对手得分'), 1.2);
+  showTip(who === 0 ? (reason ? '得分 · ' + reason : '得分！') : (reason || '对手得分'), 1.2);
   G.shake = 3;
   beep(who === 0 ? 'win' : 'lose');
   updateScore();
@@ -583,18 +658,29 @@ function award(who, reason){
   }
 }
 
-function landJudgement(z){
-  if (z > 0){
-    // 落在自己半场：自己没接到
-    award(1, '没接到');
+/* 球落地（或飞出世界）时的判定：
+   1) 球在接球方台面合法落过 → 接球方没接到，击球方得分
+   2) 没落台 → 击球方出界/下网，接球方得分 */
+function resolveMiss(){
+  const hitter = G.lastHitter;
+  if (G.bouncesOpp > 0){
+    award(hitter, hitter === 0 ? '对手没接到' : '没接到');
   } else {
-    // 落在对方半场：上台了才算好球
-    if (G.farBounces > 0) award(0, '');
-    else award(1, '出界');
+    award(1 - hitter, G.bouncesOwn > 0 ? '下网' : '出界');
   }
 }
 
 /* ---------------- 每帧逻辑 ---------------- */
+/* 球会不会在过拍之前就落地（短球）→ 决定要不要上前 */
+function willDropShort(){
+  const t = (PADDLE_Z - Math.abs(ball.z)) / Math.max(0.25, Math.abs(ball.vz));
+  if (t <= 0 || t > 2.5) return false;
+  const y = ball.y + ball.vy * t - 0.5 * G_ACC * t * t;
+  return y < -0.05;
+}
+function stepTargetGap(){
+  return clamp(Math.abs(ball.z) + 0.14, 0.62, PADDLE_Z);
+}
 function updatePaddles(dt){
   // 键盘微调
   const k = 2.6 * dt;
@@ -607,6 +693,12 @@ function updatePaddles(dt){
 
   me.x = lerp(me.x, me.tx, Math.min(1, dt * 22));
   me.y = lerp(me.y, me.ty, Math.min(1, dt * 22));
+  // 短球自动上前（不用玩家管纵深）
+  if (G.state === 'play' && ball.live && ball.vz > 0 && willDropShort()) me.tz = stepTargetGap();
+  else me.tz = PADDLE_Z;
+  me.z = lerp(me.z, me.tz, Math.min(1, dt * 6));
+  const decay = 1 - Math.min(1, dt * 6);
+  me.pvx *= decay; me.pvy *= decay;
 }
 
 function updateAI(dt){
@@ -618,37 +710,47 @@ function updateAI(dt){
   if (G.state !== 'play' && G.state !== 'serve') return;
   if (ball.live && ball.vz < 0){
     // 球朝 AI 飞
-    const t = Math.max(0.05, (Math.abs(ball.z) - Math.abs(PADDLE_Z)) / Math.abs(ball.vz));
-    let tx = ball.x + ball.vx * t + G.aiOffset;
+    if (willDropShort()) ai.tz = -stepTargetGap(); else ai.tz = -PADDLE_Z;
+    const t = Math.max(0.05, (Math.abs(ball.z) - Math.abs(ai.tz)) / Math.abs(ball.vz));
+    let tx = ball.x + ball.vx * t + ball.side * 0.22 + G.aiOffset;
     tx = clamp(tx, -0.88, 0.88);
     const step = d.speed * dt * (1 + Math.min(0.6, G.rally * 0.06));
     ai.x += clamp(tx - ai.x, -step, step);
-    const ty = clamp(ball.y * 0.9 + 0.06, 0.20, 0.48);
-    ai.y = lerp(ai.y, ty, Math.min(1, dt * 5));
+    const ty = clamp(ball.y * 0.9 + 0.04, 0.12, 0.48);
+    ai.y = lerp(ai.y, ty, Math.min(1, dt * 7));
   } else {
     // 回中
     ai.x = lerp(ai.x, 0, Math.min(1, dt * 2.2));
     ai.y = lerp(ai.y, 0.28, Math.min(1, dt * 2.2));
   }
   ai.x = clamp(ai.x, -0.74, 0.74);
+  ai.z = lerp(ai.z, ai.tz, Math.min(1, dt * 6));
 }
 
 function checkPaddleHit(){
   // 玩家在 +z 端：球朝 +z 飞（vz>0）并穿过球拍平面
-  if (ball.vz > 0 && ball.prevZ < PADDLE_Z && ball.z >= PADDLE_Z){
+  if (ball.vz > 0 && ball.prevZ < me.z && ball.z >= me.z){
     const dx = Math.abs(ball.x - me.x), dy = Math.abs(ball.y - me.y);
     if (dx < PADDLE_R + BALL_R * 0.9 && dy < PADDLE_R + BALL_R * 0.9){
-      ball.z = PADDLE_Z;
-      hitBall(me.x, me.y, true);
+      ball.z = me.z;
+      // 挥手加转：上滑带上旋，下滑搓下旋，横滑出侧旋
+      hitBall(me.x, me.y, true, {
+        spin: clamp(-(me.pvy || 0) / 1500, -0.85, 0.85),
+        side: clamp((me.pvx || 0) / 1100, -0.85, 0.85)
+      });
       return;
     }
   }
   // AI 在 -z 端：球朝 -z 飞（vz<0）并穿过球拍平面
-  if (ball.vz < 0 && ball.prevZ > -PADDLE_Z && ball.z <= -PADDLE_Z){
+  if (ball.vz < 0 && ball.prevZ > ai.z && ball.z <= ai.z){
     const dx = Math.abs(ball.x - ai.x), dy = Math.abs(ball.y - ai.y);
     if (dx < PADDLE_R + BALL_R && dy < PADDLE_R + BALL_R){
-      ball.z = -PADDLE_Z;
-      hitBall(ai.x, ai.y, false);
+      ball.z = ai.z;
+      const r = Math.random();
+      hitBall(ai.x, ai.y, false, {
+        spin: r < 0.22 ? 0.55 : r < 0.42 ? -0.6 : 0,
+        side: r > 0.9 ? (Math.random() < 0.5 ? -0.7 : 0.7) : 0
+      });
       return;
     }
   }
@@ -657,6 +759,14 @@ function checkPaddleHit(){
 let netFlash = 0;
 function stepBall(dt){
   ball.prevZ = ball.z;
+
+  // 马格努斯：上旋下坠、下旋飘、侧旋横拐
+  const spd = Math.hypot(ball.vx, ball.vz);
+  if (ball.spin) ball.vy -= ball.spin * 0.55 * spd * dt;
+  if (ball.side) ball.vx += ball.side * 0.50 * spd * dt;
+  ball.spin *= (1 - 0.40 * dt);
+  ball.side *= (1 - 0.40 * dt);
+
   ball.vy -= G_ACC * dt;
   const drag = 1 - 0.055 * dt;
   ball.vx *= drag; ball.vz *= drag;
@@ -671,6 +781,8 @@ function stepBall(dt){
     ball.vz *= -0.18;
     ball.vx *= 0.45;
     ball.vy *= 0.4;
+    ball.spin *= 0.35;
+    ball.side *= 0.3;
     netFlash = 0.3;
     beep('pop');
   }
@@ -678,19 +790,24 @@ function stepBall(dt){
   // 台面反弹
   if (ball.y - BALL_R <= 0 && ball.vy < 0 && Math.abs(ball.x) <= W/2 && Math.abs(ball.z) <= L/2){
     ball.y = BALL_R;
-    ball.vy = -ball.vy * 0.76;
-    ball.vx *= 0.965;
-    ball.vz *= 0.955;
-    if (ball.vz > 0) G.nearBounces++; else G.farBounces++;
+    const sp = ball.spin;
+    // 上旋弹起后加速前冲、弹得低；下旋减速、弹得高（搓球的「回跳」感）
+    ball.vy = -ball.vy * Math.max(0.42, 0.76 - 0.13 * sp);
+    ball.vx = ball.vx * 0.965 + ball.side * 0.34;
+    ball.vz = ball.vz * 0.955 * (1 + 0.42 * sp);
+    const bouncedSide = ball.z > 0 ? 0 : 1;
+    if (bouncedSide === G.lastHitter) G.bouncesOwn++; else G.bouncesOpp++;
+    ball.spin *= 0.5;
+    ball.side *= 0.55;
     beep('bounce');
-    if (G.nearBounces >= 2){ award(1, '两跳'); return; }
-    if (G.farBounces >= 2){ award(0, '两跳'); return; }
+    if (G.bouncesOpp >= 2){ award(G.lastHitter, '两跳'); return; }
+    if (G.bouncesOwn >= 2){ award(1 - G.lastHitter, '失误'); return; }
   }
 
   // 触地
-  if (ball.y < -TABLE_H + BALL_R * 0.5){
-    burst(ball.x, -TABLE_H + 0.06, ball.z, 0xff8fa0);
-    landJudgement(ball.z);
+  if (ball.y < -TABLE_H + BALL_R * 0.5 || Math.abs(ball.x) > 3 || Math.abs(ball.z) > 4){
+    if (ball.y < -TABLE_H + BALL_R * 0.5) burst(ball.x, -TABLE_H + 0.06, Math.max(-1.9, Math.min(1.9, ball.z)), 0xff8fa0);
+    resolveMiss();
     ball.live = false;
     return;
   }
@@ -716,11 +833,11 @@ function update(dt){
     // 发球悬停
     if (G.server === 0){
       ball.x = me.x;
-      ball.z = PADDLE_Z - 0.12;
+      ball.z = me.z - 0.12;
       ball.y = 0.30;
     } else {
       ball.x = ai.x;
-      ball.z = -PADDLE_Z + 0.12;
+      ball.z = ai.z + 0.12;
       ball.y = 0.30;
       G.serveTimer += dt;
       if (G.serveTimer > 0.75) aiServe();
@@ -742,7 +859,7 @@ function beginServe(){
   G.state = 'serve';
   G.serveTimer = 0;
   document.body.className = 'state-serve playing';
-  showTip(G.server === 0 ? '你的发球' : '对方发球', 0);
+  showTip(G.server === 0 ? '你的发球 · ' + (SERVE_SPIN[G.spinChoice] || SERVE_SPIN.none).label : '对方发球', 0);
   if (G.server === 0) serveNow();
 }
 
@@ -760,12 +877,13 @@ function startGame(){
   document.body.className = 'state-serve playing';
   updateScore();
   serveNow();
-  showTip('你的发球', 0);
+  showTip('你的发球 · ' + (SERVE_SPIN[G.spinChoice] || SERVE_SPIN.none).label, 0);
   if (window.CYB) CYB.store.set('pingpong3d.settings', { diff: G.diff, target: G.target });
   beep('click');
 }
 
 function finish(){
+  if (G.state !== 'over') return;   // 防止上一局遗留的定时器打断新一局
   G.state = 'over';
   document.body.className = 'state-over';
   const win = G.score[0] > G.score[1];
@@ -824,7 +942,9 @@ function showTip(text, dur){
 function updateScore(){
   $('scoreMe').textContent = G.score[0];
   $('scoreAi').textContent = G.score[1];
-  $('rallyTip').textContent = G.rally > 1 ? G.rally + ' 拍回合' : '';
+  $('rallyTip').textContent = G.rally > 1
+    ? G.rally + ' 拍' + (G.lastSpin && G.lastSpin !== '不转' ? ' · ' + G.lastSpin : '')
+    : '';
 }
 
 $('startBtn').onclick = startGame;
@@ -834,6 +954,18 @@ $('pauseBtn').onclick = togglePause;
 $('quitBtn').onclick = quitToMenu;
 $('menuBtn').onclick = quitToMenu;
 $('serveBtn').onclick = doServe;
+document.querySelectorAll('#spinBar .spin').forEach(function(el){
+  el.onclick = function(){
+    G.spinChoice = el.dataset.spin;
+    document.querySelectorAll('#spinBar .spin').forEach(function(x){
+      x.classList.toggle('active', x === el);
+    });
+    if (G.state === 'serve' && G.server === 0){
+      showTip('你的发球 · ' + SERVE_SPIN[G.spinChoice].label, 0);
+    }
+    beep('click');
+  };
+});
 $('soundBtn').onclick = function(){
   if (window.CYB){ CYB.sound.toggle(); syncSound(); }
 };
@@ -860,9 +992,9 @@ document.addEventListener('visibilitychange', function(){
 /* ---------------- 渲染 ---------------- */
 function syncMeshes(){
   ballMesh.position.set(ball.x, ball.y, ball.z);
-  paddleMe.position.set(me.x, me.y, PADDLE_Z);
+  paddleMe.position.set(me.x, me.y, me.z);
   paddleMe.rotation.set(-0.12, 0, clamp(-(me.tx - me.x) * 0.9, -0.25, 0.25));
-  paddleAi.position.set(ai.x, ai.y, -PADDLE_Z);
+  paddleAi.position.set(ai.x, ai.y, ai.z);
   paddleAi.rotation.set(0.12, Math.PI, clamp(ai.x * 0.25, -0.2, 0.2));
 
   const sy = -TABLE_H + 0.004;
@@ -913,7 +1045,7 @@ function resize(){
   camera.aspect = aspect;
   if (aspect > 1.8){
     // 横屏：垂直空间最紧张，靠大视场把整张台面压进来
-    camera.fov = 56; camera.position.set(0, 1.68, 2.86);
+    camera.fov = 46; camera.position.set(0, 1.80, 2.80);
   } else if (aspect > 1.25){
     camera.fov = 50; camera.position.set(0, 1.82, 2.98);
   } else if (aspect > 0.72){
