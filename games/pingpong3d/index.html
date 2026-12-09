@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<title>3D 乒乓球 · Polystack Studio 游戏空间</title>
+<style>
+  :root{--lime:#c8ff4d;--ink:#06100c;--muted:#8fa6b8;--line:#2a4256;--aqua:#4fd1c5}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#04060c;color:#eef6ff;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #top{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-left)) 8px;pointer-events:none}
+  #top>*{pointer-events:auto}
+  .btn{white-space:nowrap;border:1px solid #2e4a60;background:#0a1722cc;color:#dcecff;border-radius:9px;padding:7px 11px;font:inherit;font-size:12px;text-decoration:none;backdrop-filter:blur(6px);cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+  .brand{font-size:12px;letter-spacing:2px;font-weight:900;color:#b7ccdd;white-space:nowrap}
+  .brand i{font-style:normal;color:var(--lime)}
+  .spacer{flex:1}
+  #board{display:flex;align-items:center;gap:10px;padding:5px 12px;border:1px solid #2e4a60;border-radius:11px;background:#07121bcc;backdrop-filter:blur(6px)}
+  #board .who{font-size:10px;letter-spacing:1px;color:#8fa6b8;white-space:nowrap}
+  #board .num{font-size:20px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  #board .num.me{color:var(--lime)}
+  #board .num.ai{color:#7fb6ff}
+  #board .sep{color:#4a6b85;font-size:14px}
+
+  #hud{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-align:center}
+  #serveTip{font-size:clamp(10px,2.6vw,13px);letter-spacing:2px;color:#9ff5e2;padding:4px 12px;border:1px solid #2f6b63;border-radius:20px;background:#061a17b3;opacity:0;transition:opacity .18s}
+  #serveTip.on{opacity:1}
+  #rallyTip{font-size:10px;color:#7f97ab;letter-spacing:1px;height:12px}
+
+  #serveBtn{position:fixed;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom) + 12px));transform:translateX(-50%);z-index:7;display:none;min-width:132px;padding:12px 20px;border:0;border-radius:999px;background:var(--lime);color:#0b1a06;font:inherit;font-size:14px;font-weight:900;letter-spacing:4px;box-shadow:0 6px 0 #6d9225,0 10px 30px #0009;cursor:pointer}
+  #serveBtn:active{transform:translateX(-50%) translateY(4px);box-shadow:0 2px 0 #6d9225}
+  body.state-serve #serveBtn{display:block}
+  #hintBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;font-size:10px;color:#7f97ab;letter-spacing:1px;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.6}
+  body.playing #hintBar{opacity:.55}
+  .panel::-webkit-scrollbar{width:6px}
+  .panel::-webkit-scrollbar-thumb{background:#2e4a60;border-radius:3px}
+  .panel::-webkit-scrollbar-track{background:transparent}
+
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(circle at 50% 30%,#0d2233dd,#04060cee);backdrop-filter:blur(6px)}
+  .overlay.hide{display:none}
+  .panel{width:min(460px,100%);max-height:92dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#2e4a60 transparent;padding:20px 22px;border:1px solid #2d4a61;border-radius:18px;background:linear-gradient(160deg,#0f2231f7,#060d15f7);box-shadow:0 26px 80px #000a;text-align:center}
+  .logo{font-size:30px;line-height:1.1}
+  h1{margin:6px 0 2px;font-size:clamp(22px,5vw,30px);letter-spacing:3px}
+  h1 span{color:var(--lime)}
+  .sub{margin:0 0 14px;font-size:10px;letter-spacing:2px;color:var(--muted)}
+  .label{text-align:left;font-size:10px;letter-spacing:1px;color:#8fa6b8;margin:12px 0 6px}
+  .choices{display:flex;gap:8px}
+  .choice{flex:1;border:1px solid #2f4a5f;background:#0c1c28;color:#cfe2f2;border-radius:9px;padding:9px 4px;font:inherit;font-size:11px;cursor:pointer}
+  .choice.active{border-color:var(--lime);background:#22330f;color:var(--lime);box-shadow:inset 0 0 0 1px #c8ff4d33}
+  .primary{width:100%;margin-top:16px;border:0;border-radius:10px;background:var(--lime);color:#0b1a06;font:inherit;font-size:14px;font-weight:900;letter-spacing:4px;padding:12px;box-shadow:0 5px 0 #6d9225;cursor:pointer}
+  .primary:active{transform:translateY(3px);box-shadow:0 2px 0 #6d9225}
+  .help{margin-top:14px;padding-top:11px;border-top:1px solid #1d3345;text-align:left;font-size:10px;line-height:1.85;color:#93aabd}
+  .help b{color:#d9ffb0;font-weight:700}
+  .kbd{display:inline-block;border:1px solid #33506a;border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:9px;color:#c9dcec;background:#0d1b26}
+  .result{font-size:52px;font-weight:900;letter-spacing:2px;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+  .result span{color:var(--lime)}
+  @media(max-width:560px){
+    .brand{display:none}
+    .btn{padding:6px 8px;font-size:11px}
+    #board{gap:6px;padding:4px 9px}
+    #board .num{font-size:17px}
+    #board .who{font-size:9px}
+    #top{gap:6px}
+  }
+  #resultSub{font-size:11px;color:var(--muted);letter-spacing:1px;margin:0 0 6px}
+  @media(max-height:520px){.panel{padding:14px 18px}.logo{font-size:22px}.help{line-height:1.6;font-size:9px}.primary{padding:10px;margin-top:10px}}
+  @media(orientation:landscape) and (max-height:560px){
+    #hintBar{display:none}#hud{top:46px}
+    .panel{width:min(720px,96%);padding:12px 20px}
+    .logo{display:none}
+    h1{font-size:19px;margin:0 0 2px;letter-spacing:4px}
+    .sub{margin:0 0 8px;font-size:9px}
+    .label{margin:6px 0 4px}
+    .choice{padding:7px 4px;font-size:10px}
+    .primary{margin-top:9px;padding:9px;font-size:13px}
+    .help{margin-top:8px;padding-top:8px;font-size:9px;line-height:1.5}
+    .result{font-size:38px;margin:4px 0 2px}
+  }
+</style>
+</head>
+<body class="state-menu">
+<canvas id="c" aria-label="3D 乒乓球赛场"></canvas>
+
+<div id="top">
+  <a class="btn" href="../../index.html">← 返回</a>
+  <div class="brand">3D <i>乒乓球</i></div>
+  <div class="spacer"></div>
+  <div id="board">
+    <span class="who">你</span><span class="num me" id="scoreMe">0</span>
+    <span class="sep">:</span>
+    <span class="num ai" id="scoreAi">0</span><span class="who">电脑</span>
+  </div>
+  <button class="btn" id="pauseBtn" type="button">Ⅱ</button>
+  <button class="btn" id="soundBtn" type="button">🔊</button>
+</div>
+
+<div id="hud">
+  <div id="serveTip">你的发球</div>
+  <div id="rallyTip"></div>
+</div>
+
+<button id="serveBtn" type="button">发 球</button>
+<div id="hintBar">拖动屏幕控制球拍 · 用球拍边缘击球可以打出角度</div>
+
+<div class="overlay" id="menu">
+  <div class="panel">
+    <div class="logo">🏓</div>
+    <h1>3D <span>乒乓球</span></h1>
+    <p class="sub">11 分制 · 两分领先 · 真实台面比例</p>
+    <div class="label">对手强度</div>
+    <div class="choices" id="diffChoices">
+      <button class="choice" data-value="easy" type="button">入门</button>
+      <button class="choice active" data-value="normal" type="button">普通</button>
+      <button class="choice" data-value="hard" type="button">高手</button>
+    </div>
+    <div class="label">比赛长度</div>
+    <div class="choices" id="lenChoices">
+      <button class="choice active" data-value="11" type="button">11 分</button>
+      <button class="choice" data-value="21" type="button">21 分</button>
+    </div>
+    <button class="primary" id="startBtn" type="button">开 局</button>
+    <div class="help">
+      <b>手机</b>　在屏幕上拖动，球拍跟着手指走；横向决定落点，纵向决定弧线高低。<br>
+      <b>电脑</b>　鼠标移动控制球拍，<span class="kbd">空格</span> 发球，<span class="kbd">P</span> 暂停。<br>
+      <b>技巧</b>　用球拍边缘碰球，球会斜着飞出去；击球点越高，弧线越压。
+    </div>
+  </div>
+</div>
+
+<div class="overlay hide" id="pause">
+  <div class="panel">
+    <h2>暂停</h2>
+    <p class="sub">球不会跑掉。</p>
+    <button class="primary" id="resumeBtn" type="button">继续</button>
+    <button class="choice" id="quitBtn" type="button" style="width:100%;margin-top:14px">返回主菜单</button>
+  </div>
+</div>
+
+<div class="overlay hide" id="result">
+  <div class="panel">
+    <div class="logo" id="resultIcon">🏆</div>
+    <h1 id="resultTitle">你赢了</h1>
+    <div class="result" id="resultScore"><span>11</span> : 7</div>
+    <p id="resultSub">打得很稳。</p>
+    <button class="primary" id="againBtn" type="button">再来一局</button>
+    <button class="choice" id="menuBtn" type="button" style="width:100%;margin-top:14px">返回主菜单</button>
+  </div>
+</div>
+
+<script src="../../assets/vendor/three.min.js"></script>
+<script src="../../assets/js/common.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ---------------- 常量：真实乒乓球台尺寸（米） ---------------- */
+const L = 2.74, W = 1.525, NET_H = 0.1525, BALL_R = 0.030, TABLE_H = 0.76;
+const PADDLE_R = 0.070, PADDLE_Z = 1.50;
+const G_ACC = 9.8;
+
+const $ = function(id){ return document.getElementById(id); };
+const clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+const lerp = function(a,b,t){ return a + (b-a)*t; };
+const beep = function(n){ if(window.CYB) CYB.sound.play(n); };
+
+/* ---------------- WebGL 兜底 ---------------- */
+(function(){
+  var ok = false;
+  try {
+    var c = document.createElement('canvas');
+    ok = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+  } catch (e) { ok = false; }
+  if (ok) return;
+  document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:ui-monospace,monospace;color:#cfe2f2;background:#05070d">'
+    + '<div style="font-size:38px">\uD83C\uDFD3</div>'
+    + '<h1 style="margin:0;font-size:20px">这个浏览器跑不了 3D 乒乓球</h1>'
+    + '<p style="margin:0;font-size:12px;line-height:1.8;color:#8fa6b8;max-width:320px">页面需要 WebGL。请换用较新的 Chrome / Safari / Edge，或在浏览器设置里打开硬件加速。</p>'
+    + '<a href="../../index.html" style="margin-top:6px;padding:10px 18px;border-radius:10px;background:#c8ff4d;color:#0b1a06;text-decoration:none;font-weight:900;letter-spacing:2px">返回游戏空间</a>'
+    + '</div>';
+  throw new Error('WebGL unavailable');
+})();
+
+/* ---------------- 渲染基础 ---------------- */
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x05080f, 6.5, 14);
+
+/* 背景：自上而下的深蓝渐变，避免纯黑 */
+(function(){
+  const c = document.createElement('canvas');
+  c.width = 4; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#0b1828');
+  grad.addColorStop(0.42, '#060c16');
+  grad.addColorStop(1, '#02040a');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 256);
+  scene.background = new THREE.CanvasTexture(c);
+})();
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 40);
+camera.position.set(0, 1.08, 2.72);
+camera.lookAt(0, 0.10, 0.02);
+
+/* 灯光 */
+scene.add(new THREE.HemisphereLight(0xa8c8ff, 0x0d1410, 0.34));
+const key = new THREE.DirectionalLight(0xffffff, 0.72);
+key.position.set(1.9, 3.6, 2.4);
+key.castShadow = true;
+key.shadow.mapSize.width = 1024;
+key.shadow.mapSize.height = 1024;
+key.shadow.camera.left = -2.4; key.shadow.camera.right = 2.4;
+key.shadow.camera.top = 2.8; key.shadow.camera.bottom = -2.8;
+key.shadow.camera.near = 0.5; key.shadow.camera.far = 12;
+key.shadow.bias = -0.0008;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x5fe3c8, 0.30);
+rim.position.set(-2.4, 1.6, -2.6);
+scene.add(rim);
+const fill = new THREE.PointLight(0x7fb6ff, 0.26, 9);
+fill.position.set(0, 1.7, 2.4);
+scene.add(fill);
+
+/* 地面 */
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30),
+  new THREE.MeshStandardMaterial({ color: 0x070b14, roughness: 0.95, metalness: 0.0 })
+);
+floor.rotation.x = -Math.PI/2;
+floor.position.y = -TABLE_H;
+floor.receiveShadow = true;
+scene.add(floor);
+const grid = new THREE.GridHelper(24, 48, 0x14304a, 0x0a1622);
+grid.position.y = -TABLE_H + 0.002;
+grid.material.opacity = 0.5;
+grid.material.transparent = true;
+scene.add(grid);
+
+/* 球台 */
+const tableTop = new THREE.Mesh(
+  new THREE.BoxGeometry(W, 0.06, L),
+  new THREE.MeshStandardMaterial({ color: 0x0a5842, roughness: 0.8, metalness: 0.03 })
+);
+tableTop.position.y = -0.03;
+tableTop.receiveShadow = true;
+scene.add(tableTop);
+
+/* 桌架：四条腿 + 横梁，给台面一点体积感 */
+(function(){
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x16222e, roughness: 0.68, metalness: 0.35 });
+  const lx = W/2 - 0.12, lz = L/2 - 0.18, lh = TABLE_H - 0.06;
+  [[-lx,-lz],[lx,-lz],[-lx,lz],[lx,lz]].forEach(function(p){
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.045, lh, 0.045), legMat);
+    leg.position.set(p[0], -0.06 - lh/2, p[1]);
+    leg.castShadow = true;
+    scene.add(leg);
+  });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 0.035, 0.035), legMat);
+  beam.position.set(0, -TABLE_H + 0.14, 0);
+  scene.add(beam);
+  const beam2 = beam.clone();
+  beam2.rotation.y = Math.PI/2;
+  beam2.scale.x = L / W;
+  scene.add(beam2);
+})();
+
+const edgeMat = new THREE.MeshStandardMaterial({ color: 0x08231a, roughness: 0.9 });
+[[0, -L/2 - 0.01, W + 0.04, 0.07], [0, L/2 + 0.01, W + 0.04, 0.07]].forEach(function(cfg){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(cfg[2], 0.075, 0.022), edgeMat);
+  m.position.set(0, -0.035, cfg[1]);
+  scene.add(m);
+});
+
+/* 台面白线 */
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf2fbff });
+function addLine(w, d, x, z){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat);
+  m.rotation.x = -Math.PI/2;
+  m.position.set(x, 0.0012, z);
+  scene.add(m);
+}
+const LW = 0.02;
+addLine(LW, L, -W/2 + LW/2, 0);
+addLine(LW, L,  W/2 - LW/2, 0);
+addLine(W, LW, 0, -L/2 + LW/2);
+addLine(W, LW, 0,  L/2 - LW/2);
+addLine(0.003, L, 0, 0);
+
+/* 网 */
+(function(){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 40;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.strokeStyle = 'rgba(226,240,255,0.75)';
+  g.lineWidth = 1;
+  for (let x = 0; x <= c.width; x += 7){
+    g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, c.height); g.stroke();
+  }
+  for (let y = 0; y <= c.height; y += 7){
+    g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(c.width, y + 0.5); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.6, 1);
+  const net = new THREE.Mesh(
+    new THREE.PlaneGeometry(W + 0.3, NET_H),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
+  );
+  net.position.set(0, NET_H/2, 0);
+  scene.add(net);
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.012, 0.014),
+    new THREE.MeshStandardMaterial({ color: 0xf4faff, roughness: 0.7 }));
+  tape.position.set(0, NET_H, 0);
+  scene.add(tape);
+  [-1, 1].forEach(function(s){
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, NET_H + 0.02, 8),
+      new THREE.MeshStandardMaterial({ color: 0x0b2b20, roughness: 0.7 }));
+    post.position.set(s * (W/2 + 0.15), (NET_H + 0.02)/2, 0);
+    post.castShadow = true;
+    scene.add(post);
+  });
+})();
+
+/* 球拍 */
+function makePaddle(faceColor){
+  const g = new THREE.Group();
+  const blade = new THREE.Mesh(
+    new THREE.CylinderGeometry(PADDLE_R, PADDLE_R, 0.013, 32),
+    new THREE.MeshStandardMaterial({ color: 0xe4d0a4, roughness: 0.86 })
+  );
+  blade.rotation.x = Math.PI/2;
+  g.add(blade);
+  const rubber = new THREE.Mesh(
+    new THREE.CylinderGeometry(PADDLE_R * 0.975, PADDLE_R * 0.975, 0.005, 32),
+    new THREE.MeshStandardMaterial({ color: faceColor, roughness: 0.6 })
+  );
+  rubber.rotation.x = Math.PI/2;
+  rubber.position.z = 0.0095;
+  g.add(rubber);
+  const back = new THREE.Mesh(
+    new THREE.CylinderGeometry(PADDLE_R * 0.975, PADDLE_R * 0.975, 0.004, 32),
+    new THREE.MeshStandardMaterial({ color: 0x2b3240, roughness: 0.72 })
+  );
+  back.rotation.x = Math.PI/2;
+  back.position.z = -0.0085;
+  g.add(back);
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 0.095, 0.014),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.86 })
+  );
+  handle.position.y = -PADDLE_R - 0.045;
+  g.add(handle);
+  return g;
+}
+const paddleMe = makePaddle(0xd83c4b);
+const paddleAi = makePaddle(0x33465f);
+paddleMe.rotation.x = -0.12;
+paddleAi.rotation.y = Math.PI;
+scene.add(paddleMe, paddleAi);
+
+/* 球 */
+const ballMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(BALL_R, 26, 18),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.0, emissive: 0x555555 })
+);
+ballMesh.castShadow = true;
+scene.add(ballMesh);
+
+/* 球影辅助（台面上的贴地光斑，便于判断落点） */
+const shadowSpot = new THREE.Mesh(
+  new THREE.CircleGeometry(BALL_R * 1.5, 20),
+  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 })
+);
+shadowSpot.rotation.x = -Math.PI/2;
+scene.add(shadowSpot);
+
+/* 拖尾 */
+const TRAIL = 18;
+const trailPos = new Float32Array(TRAIL * 3);
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x9ff5e2, transparent: true, opacity: 0.42 }));
+scene.add(trail);
+
+/* 击球粒子 */
+const PCOUNT = 26;
+const pPos = new Float32Array(PCOUNT * 3);
+const pVel = new Float32Array(PCOUNT * 3);
+const pLife = new Float32Array(PCOUNT);
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xc8ff4d, size: 0.02, transparent: true, opacity: 0.9 }));
+particles.frustumCulled = false;
+scene.add(particles);
+function burst(x, y, z, color){
+  particles.material.color.setHex(color || 0xc8ff4d);
+  for (let i = 0; i < PCOUNT; i++){
+    pPos[i*3] = x; pPos[i*3+1] = y; pPos[i*3+2] = z;
+    const a = Math.random() * Math.PI * 2, e = Math.random() * Math.PI - Math.PI/2;
+    const s = 0.5 + Math.random() * 1.6;
+    pVel[i*3] = Math.cos(a) * Math.cos(e) * s;
+    pVel[i*3+1] = Math.sin(e) * s + 0.4;
+    pVel[i*3+2] = Math.sin(a) * Math.cos(e) * s;
+    pLife[i] = 0.28 + Math.random() * 0.3;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  particles.material.opacity = 0.9;
+}
+
+/* ---------------- 游戏状态 ---------------- */
+const G = {
+  state: 'menu',         // menu | serve | play | point | paused | over
+  diff: 'normal',
+  target: 11,
+  score: [0, 0],         // [me, ai]
+  server: 0,             // 0 = 我, 1 = AI
+  lastHitter: 0,
+  rally: 0,
+  nearBounces: 0,
+  farBounces: 0,
+  serveTimer: 0,
+  pointTimer: 0,
+  prevState: 'play',
+  aiOffset: 0,
+  aiThink: 0,
+  shake: 0,
+  t: 0
+};
+
+const ball = {
+  x: 0, y: 0.25, z: PADDLE_Z - 0.12,
+  vx: 0, vy: 0, vz: 0,
+  prevZ: PADDLE_Z - 0.12,
+  live: false
+};
+
+const me = { x: 0, y: 0.30, tx: 0, ty: 0.30 };
+const ai = { x: 0, y: 0.28, vx: 0 };
+
+/* ---------------- 菜单设置持久化 ---------------- */
+const saved = window.CYB ? CYB.store.get('pingpong3d.settings', {}) : {};
+if (['easy','normal','hard'].indexOf(saved.diff) >= 0) G.diff = saved.diff;
+if ([11, 21].indexOf(saved.target) >= 0) G.target = saved.target;
+
+const DIFF = {
+  easy:   { speed: 1.05, err: 0.21, react: 0.30, label: '入门' },
+  normal: { speed: 1.55, err: 0.125, react: 0.18, label: '普通' },
+  hard:   { speed: 2.55, err: 0.035, react: 0.10, label: '高手' }
+};
+
+function syncChoices(){
+  document.querySelectorAll('#diffChoices .choice').forEach(function(b){
+    b.classList.toggle('active', b.dataset.value === G.diff);
+  });
+  document.querySelectorAll('#lenChoices .choice').forEach(function(b){
+    b.classList.toggle('active', Number(b.dataset.value) === G.target);
+  });
+}
+
+/* ---------------- 输入 ---------------- */
+let dragging = false;
+function applyPointer(clientX, clientY){
+  const r = canvas.getBoundingClientRect();
+  const nx = clamp((clientX - r.left) / r.width, 0, 1);
+  const ny = clamp((clientY - r.top) / r.height, 0, 1);
+  me.tx = (nx - 0.5) * 1.52;
+  me.ty = clamp(0.13 + (1 - ny) * 0.45, 0.14, 0.58);
+}
+canvas.addEventListener('pointerdown', function(e){
+  dragging = true;
+  canvas.setPointerCapture(e.pointerId);
+  applyPointer(e.clientX, e.clientY);
+});
+canvas.addEventListener('pointermove', function(e){
+  if (dragging) applyPointer(e.clientX, e.clientY);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){
+  canvas.addEventListener(ev, function(){ dragging = false; });
+});
+canvas.addEventListener('dblclick', function(){ if (G.state === 'serve' && G.server === 0) doServe(); });
+
+const keys = {};
+window.addEventListener('keydown', function(e){
+  if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyP','Escape'].indexOf(e.code) >= 0) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'Space' && G.state === 'serve' && G.server === 0) doServe();
+  if ((e.code === 'KeyP' || e.code === 'Escape') && G.state !== 'menu' && G.state !== 'over') togglePause();
+});
+window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+
+/* ---------------- 物理：击球 ---------------- */
+function speedBase(){
+  const d = DIFF[G.diff];
+  return G.diff === 'easy' ? 4.2 : G.diff === 'hard' ? 5.4 : 4.8;
+}
+
+function hitBall(paddleX, paddleY, byPlayer){
+  const rel = clamp((ball.x - paddleX) / 0.105, -1, 1);
+  const base = speedBase() + Math.min(1.6, G.rally * 0.05);
+  const sign = byPlayer ? -1 : 1;
+  let vx = rel * base * 0.44;
+  const remain = Math.sqrt(Math.max(0.6, base * base - vx * vx));
+  let vz = remain * sign;
+  let vy = 1.05 + (paddleY - 0.06) * 2.6 + Math.random() * 0.12;
+
+  // 保证过网：换算到网面处不低于 0.19m
+  const dist = Math.abs(ball.z);
+  const t = Math.max(0.06, dist / Math.abs(vz));
+  const yAtNet = ball.y + vy * t - 0.5 * G_ACC * t * t;
+  if (yAtNet < 0.19) vy += (0.19 - yAtNet) / t;
+
+  ball.vx = vx;
+  ball.vy = vy;
+  ball.vz = vz;
+  ball.live = true;
+  G.lastHitter = byPlayer ? 0 : 1;
+  G.rally++;
+  G.nearBounces = 0;
+  G.farBounces = 0;
+  G.aiOffset = (Math.random() * 2 - 1) * DIFF[G.diff].err;
+  burst(ball.x, ball.y, ball.z, byPlayer ? 0xc8ff4d : 0x7fb6ff);
+  beep(rel > 0.55 || rel < -0.55 ? 'hit' : 'bounce');
+  G.shake = Math.min(G.shake + 0.6, 2.2);
+}
+
+function serveNow(){
+  ball.x = me.x;
+  ball.y = 0.30;
+  ball.z = PADDLE_Z - 0.12;
+  ball.vx = ball.vy = ball.vz = 0;
+  ball.live = false;
+  G.nearBounces = 0; G.farBounces = 0; G.rally = 0;
+  G.serveTimer = 0;
+}
+
+function doServe(){
+  if (G.state !== 'serve' || G.server !== 0) return;
+  hitBall(me.x, me.y, true);
+  G.state = 'play';
+  document.body.className = 'state-play';
+  document.body.classList.add('playing');
+  $('serveBtn').blur();
+  beep('click');
+}
+
+/* AI 发球 */
+function aiServe(){
+  ai.x = clamp((Math.random() * 2 - 1) * 0.55, -0.8, 0.8);
+  ai.y = 0.12 + Math.random() * 0.1;
+  ball.x = ai.x;
+  ball.y = 0.30;
+  ball.z = -PADDLE_Z + 0.12;
+  hitBall(ai.x, ai.y, false);
+  G.state = 'play';
+  document.body.className = 'state-play';
+}
+
+/* ---------------- 判分 ---------------- */
+function award(who, reason){
+  if (G.state === 'point' || G.state === 'over') return;
+  G.score[who]++;
+  G.server = who;
+  G.state = 'point';
+  G.pointTimer = 1.25;
+  showTip(who === 0 ? '得分！' : (reason || '对手得分'), 1.2);
+  G.shake = 3;
+  beep(who === 0 ? 'win' : 'lose');
+  updateScore();
+  if (G.score[who] >= G.target && G.score[who] - G.score[1 - who] >= 2){
+    G.state = 'over';
+    setTimeout(finish, 700);
+  }
+}
+
+function landJudgement(z){
+  if (z > 0){
+    // 落在自己半场：自己没接到
+    award(1, '没接到');
+  } else {
+    // 落在对方半场：上台了才算好球
+    if (G.farBounces > 0) award(0, '');
+    else award(1, '出界');
+  }
+}
+
+/* ---------------- 每帧逻辑 ---------------- */
+function updatePaddles(dt){
+  // 键盘微调
+  const k = 2.6 * dt;
+  if (keys['ArrowLeft'] || keys['KeyA']) me.tx -= k;
+  if (keys['ArrowRight'] || keys['KeyD']) me.tx += k;
+  if (keys['ArrowUp'] || keys['KeyW']) me.ty += k * 0.5;
+  if (keys['ArrowDown'] || keys['KeyS']) me.ty -= k * 0.5;
+  me.tx = clamp(me.tx, -0.74, 0.74);
+  me.ty = clamp(me.ty, 0.14, 0.58);
+
+  me.x = lerp(me.x, me.tx, Math.min(1, dt * 22));
+  me.y = lerp(me.y, me.ty, Math.min(1, dt * 22));
+}
+
+function updateAI(dt){
+  const d = DIFF[G.diff];
+  if (G.state === 'serve' && G.server === 1){
+    ai.y = 0.1;
+    return;
+  }
+  if (G.state !== 'play' && G.state !== 'serve') return;
+  if (ball.live && ball.vz < 0){
+    // 球朝 AI 飞
+    const t = Math.max(0.05, (Math.abs(ball.z) - Math.abs(PADDLE_Z)) / Math.abs(ball.vz));
+    let tx = ball.x + ball.vx * t + G.aiOffset;
+    tx = clamp(tx, -0.88, 0.88);
+    const step = d.speed * dt * (1 + Math.min(0.6, G.rally * 0.06));
+    ai.x += clamp(tx - ai.x, -step, step);
+    const ty = clamp(ball.y * 0.9 + 0.06, 0.20, 0.48);
+    ai.y = lerp(ai.y, ty, Math.min(1, dt * 5));
+  } else {
+    // 回中
+    ai.x = lerp(ai.x, 0, Math.min(1, dt * 2.2));
+    ai.y = lerp(ai.y, 0.28, Math.min(1, dt * 2.2));
+  }
+  ai.x = clamp(ai.x, -0.74, 0.74);
+}
+
+function checkPaddleHit(){
+  // 玩家在 +z 端：球朝 +z 飞（vz>0）并穿过球拍平面
+  if (ball.vz > 0 && ball.prevZ < PADDLE_Z && ball.z >= PADDLE_Z){
+    const dx = Math.abs(ball.x - me.x), dy = Math.abs(ball.y - me.y);
+    if (dx < PADDLE_R + BALL_R * 0.9 && dy < PADDLE_R + BALL_R * 0.9){
+      ball.z = PADDLE_Z;
+      hitBall(me.x, me.y, true);
+      return;
+    }
+  }
+  // AI 在 -z 端：球朝 -z 飞（vz<0）并穿过球拍平面
+  if (ball.vz < 0 && ball.prevZ > -PADDLE_Z && ball.z <= -PADDLE_Z){
+    const dx = Math.abs(ball.x - ai.x), dy = Math.abs(ball.y - ai.y);
+    if (dx < PADDLE_R + BALL_R && dy < PADDLE_R + BALL_R){
+      ball.z = -PADDLE_Z;
+      hitBall(ai.x, ai.y, false);
+      return;
+    }
+  }
+}
+
+let netFlash = 0;
+function stepBall(dt){
+  ball.prevZ = ball.z;
+  ball.vy -= G_ACC * dt;
+  const drag = 1 - 0.055 * dt;
+  ball.vx *= drag; ball.vz *= drag;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  ball.z += ball.vz * dt;
+
+  // 球网
+  if (Math.abs(ball.z) < 0.035 && ball.y < NET_H && Math.abs(ball.x) < W/2 + 0.16){
+    const side = ball.z >= 0 ? 1 : -1;
+    ball.z = side * 0.035;
+    ball.vz *= -0.18;
+    ball.vx *= 0.45;
+    ball.vy *= 0.4;
+    netFlash = 0.3;
+    beep('pop');
+  }
+
+  // 台面反弹
+  if (ball.y - BALL_R <= 0 && ball.vy < 0 && Math.abs(ball.x) <= W/2 && Math.abs(ball.z) <= L/2){
+    ball.y = BALL_R;
+    ball.vy = -ball.vy * 0.76;
+    ball.vx *= 0.965;
+    ball.vz *= 0.955;
+    if (ball.vz > 0) G.nearBounces++; else G.farBounces++;
+    beep('bounce');
+    if (G.nearBounces >= 2){ award(1, '两跳'); return; }
+    if (G.farBounces >= 2){ award(0, '两跳'); return; }
+  }
+
+  // 触地
+  if (ball.y < -TABLE_H + BALL_R * 0.5){
+    burst(ball.x, -TABLE_H + 0.06, ball.z, 0xff8fa0);
+    landJudgement(ball.z);
+    ball.live = false;
+    return;
+  }
+
+  checkPaddleHit();
+}
+
+function update(dt){
+  G.t += dt;
+  updatePaddles(dt);
+  updateAI(dt);
+
+  if (G.state === 'play'){
+    if (ball.live){
+      // 子步进，避免高速穿模
+      const steps = Math.min(6, Math.max(1, Math.ceil(Math.abs(ball.vz) * dt / 0.03)));
+      for (let i = 0; i < steps; i++){
+        if (!ball.live) break;
+        stepBall(dt / steps);
+      }
+    }
+  } else if (G.state === 'serve'){
+    // 发球悬停
+    if (G.server === 0){
+      ball.x = me.x;
+      ball.z = PADDLE_Z - 0.12;
+      ball.y = 0.30;
+    } else {
+      ball.x = ai.x;
+      ball.z = -PADDLE_Z + 0.12;
+      ball.y = 0.30;
+      G.serveTimer += dt;
+      if (G.serveTimer > 0.75) aiServe();
+    }
+  } else if (G.state === 'point'){
+    G.pointTimer -= dt;
+    ball.y = lerp(ball.y, 0.05, Math.min(1, dt * 3));
+    if (G.pointTimer <= 0 && G.state === 'point'){
+      beginServe();
+    }
+  }
+
+  G.shake = Math.max(0, G.shake - dt * 6);
+  netFlash = Math.max(0, netFlash - dt);
+}
+
+/* ---------------- 流程控制 ---------------- */
+function beginServe(){
+  G.state = 'serve';
+  G.serveTimer = 0;
+  document.body.className = 'state-serve playing';
+  showTip(G.server === 0 ? '你的发球' : '对方发球', 0);
+  if (G.server === 0) serveNow();
+}
+
+function startGame(){
+  G.score = [0, 0];
+  G.server = 0;
+  G.rally = 0;
+  G.state = 'serve';
+  G.serveTimer = 0;
+  me.x = 0; me.y = 0.30; me.tx = 0; me.ty = 0.30;
+  ai.x = 0; ai.y = 0.1;
+  $('menu').classList.add('hide');
+  $('result').classList.add('hide');
+  $('pause').classList.add('hide');
+  document.body.className = 'state-serve playing';
+  updateScore();
+  serveNow();
+  showTip('你的发球', 0);
+  if (window.CYB) CYB.store.set('pingpong3d.settings', { diff: G.diff, target: G.target });
+  beep('click');
+}
+
+function finish(){
+  G.state = 'over';
+  document.body.className = 'state-over';
+  const win = G.score[0] > G.score[1];
+  $('resultTitle').textContent = win ? '你赢了' : '电脑赢了';
+  $('resultIcon').textContent = win ? '🏆' : '🏓';
+  $('resultScore').innerHTML = '<span>' + G.score[0] + '</span> : ' + G.score[1];
+  const diffLabel = DIFF[G.diff].label;
+  $('resultSub').textContent = win
+    ? (G.score[1] <= G.target / 2 ? '对手基本没摸到球，换个强度试试？' : '比分很接近，再来一局？')
+    : '在' + diffLabel + '难度下还可以再稳一点。';
+  $('result').classList.remove('hide');
+  if (window.CYB){
+    if (win) CYB.scores.addWin('pingpong3d'); else CYB.scores.addLoss('pingpong3d');
+  }
+  beep(win ? 'win' : 'lose');
+}
+
+function quitToMenu(){
+  G.state = 'menu';
+  G.state = 'menu';
+  $('pause').classList.add('hide');
+  $('result').classList.add('hide');
+  $('menu').classList.remove('hide');
+  document.body.className = 'state-menu';
+  ball.live = false;
+  ball.x = 0; ball.y = 0.25; ball.z = PADDLE_Z - 0.12;
+  me.x = 0; me.tx = 0;
+  ai.x = 0;
+  updateScore();
+}
+
+function togglePause(){
+  if (G.state === 'menu' || G.state === 'over') return;
+  if (G.state === 'paused'){
+    G.state = G.prevState;
+    $('pause').classList.add('hide');
+    document.body.className = (G.state === 'serve' ? 'state-serve ' : 'state-play ') + 'playing';
+  } else {
+    G.prevState = G.state;
+    G.state = 'paused';
+    $('pause').classList.remove('hide');
+    document.body.className = 'state-paused';
+  }
+  beep('click');
+}
+
+/* ---------------- UI ---------------- */
+let tipTimer = 0;
+function showTip(text, dur){
+  const el = $('serveTip');
+  el.textContent = text;
+  el.classList.add('on');
+  tipTimer = dur || 0;
+  if (!dur) tipTimer = 999;
+}
+function updateScore(){
+  $('scoreMe').textContent = G.score[0];
+  $('scoreAi').textContent = G.score[1];
+  $('rallyTip').textContent = G.rally > 1 ? G.rally + ' 拍回合' : '';
+}
+
+$('startBtn').onclick = startGame;
+$('againBtn').onclick = startGame;
+$('resumeBtn').onclick = togglePause;
+$('pauseBtn').onclick = togglePause;
+$('quitBtn').onclick = quitToMenu;
+$('menuBtn').onclick = quitToMenu;
+$('serveBtn').onclick = doServe;
+$('soundBtn').onclick = function(){
+  if (window.CYB){ CYB.sound.toggle(); syncSound(); }
+};
+function syncSound(){
+  $('soundBtn').textContent = (window.CYB && CYB.sound.enabled) ? '🔊' : '🔇';
+}
+syncSound();
+
+document.querySelectorAll('#diffChoices .choice').forEach(function(b){
+  b.onclick = function(){ G.diff = b.dataset.value; syncChoices(); beep('click'); };
+});
+document.querySelectorAll('#lenChoices .choice').forEach(function(b){
+  b.onclick = function(){ G.target = Number(b.dataset.value); syncChoices(); beep('click'); };
+});
+syncChoices();
+
+window.addEventListener('blur', function(){
+  if (G.state === 'play' || G.state === 'serve') togglePause();
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden && (G.state === 'play' || G.state === 'serve')) togglePause();
+});
+
+/* ---------------- 渲染 ---------------- */
+function syncMeshes(){
+  ballMesh.position.set(ball.x, ball.y, ball.z);
+  paddleMe.position.set(me.x, me.y, PADDLE_Z);
+  paddleMe.rotation.set(-0.12, 0, clamp(-(me.tx - me.x) * 0.9, -0.25, 0.25));
+  paddleAi.position.set(ai.x, ai.y, -PADDLE_Z);
+  paddleAi.rotation.set(0.12, Math.PI, clamp(ai.x * 0.25, -0.2, 0.2));
+
+  const sy = -TABLE_H + 0.004;
+  const onTable = Math.abs(ball.x) <= W/2 && Math.abs(ball.z) <= L/2 && ball.y > 0;
+  shadowSpot.visible = onTable;
+  if (onTable){
+    shadowSpot.position.set(ball.x, 0.0025, ball.z);
+    const s = clamp(1 - ball.y * 0.7, 0.35, 1.2);
+    shadowSpot.scale.setScalar(s);
+    shadowSpot.material.opacity = 0.12 + 0.2 * s;
+  }
+
+  // 拖尾
+  for (let i = TRAIL - 1; i > 0; i--){
+    trailPos[i*3] = trailPos[(i-1)*3];
+    trailPos[i*3+1] = trailPos[(i-1)*3+1];
+    trailPos[i*3+2] = trailPos[(i-1)*3+2];
+  }
+  trailPos[0] = ball.x; trailPos[1] = ball.y; trailPos[2] = ball.z;
+  trailGeo.attributes.position.needsUpdate = true;
+  trail.visible = ball.live;
+
+  // 粒子
+  let alive = 0;
+  for (let i = 0; i < PCOUNT; i++){
+    if (pLife[i] > 0){
+      pLife[i] -= 0.016;
+      pVel[i*3+1] -= G_ACC * 0.6 * 0.016;
+      pPos[i*3] += pVel[i*3] * 0.016;
+      pPos[i*3+1] += pVel[i*3+1] * 0.016;
+      pPos[i*3+2] += pVel[i*3+2] * 0.016;
+      alive++;
+    }
+  }
+  if (alive === 0) particles.material.opacity = 0;
+  pGeo.attributes.position.needsUpdate = true;
+
+  // 撞网闪光
+  if (netFlash > 0){
+    renderer.toneMappingExposure = 1;
+  }
+}
+
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  if (aspect > 1.8){
+    // 横屏：垂直空间最紧张，靠大视场把整张台面压进来
+    camera.fov = 56; camera.position.set(0, 1.68, 2.86);
+  } else if (aspect > 1.25){
+    camera.fov = 50; camera.position.set(0, 1.82, 2.98);
+  } else if (aspect > 0.72){
+    camera.fov = 50; camera.position.set(0, 1.90, 3.34);
+  } else {
+    camera.fov = 50; camera.position.set(0, 1.98, 3.62);
+  }
+  camera.lookAt(0, 0.04, 0.02);
+  camera.updateProjectionMatrix();
+}
+canvas.addEventListener('webglcontextlost', function(e){ e.preventDefault(); }, false);
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 120); });
+resize();
+
+/* ---------------- 主循环 ---------------- */
+let last = 0, acc = 0;
+const STEP = 1 / 120;
+
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+
+  if (G.state !== 'paused' && G.state !== 'menu' && G.state !== 'over'){
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n++ < 10){
+      update(STEP);
+      acc -= STEP;
+    }
+    if (G.state === 'serve' && G.server === 0) updateScore();
+  }
+
+  if (tipTimer > 0 && tipTimer < 900){
+    tipTimer -= dt;
+    if (tipTimer <= 0) $('serveTip').classList.remove('on');
+  }
+
+  syncMeshes();
+
+  // 轻微镜头抖动 + 跟随
+  const shake = G.shake;
+  camera.position.x = Math.sin(G.t * 0.7) * 0.015 + (Math.random() - 0.5) * shake * 0.012;
+  camera.position.y += (Math.random() - 0.5) * shake * 0.004;
+  camera.lookAt(0, 0.10, 0.02);
+
+  renderer.render(scene, camera);
+}
+
+ball.x = 0; ball.y = 0.25; ball.z = PADDLE_Z - 0.12;
+updateScore();
+requestAnimationFrame(loop);
+
+/* 测试钩子 */
+window.__TT = {
+  G: G, ball: ball, me: me, ai: ai,
+  start: startGame,
+  serve: doServe,
+  finish: finish,
+  pause: togglePause,
+  quit: quitToMenu,
+  step: function(dt){ update(dt); },
+  hit: hitBall,
+  get camera(){ return camera; },
+  get scene(){ return scene; },
+  get paddle(){ return paddleMe; },
+  get renderer(){ return renderer; }
+};
+})();
+</script>
+</body>
+</html>
